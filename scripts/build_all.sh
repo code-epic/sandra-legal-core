@@ -20,7 +20,7 @@ BUILD_METHOD="${1:-pip}"
 VERSION=$(grep 'version' "${PROJECT_ROOT}/pyproject.toml" | head -1 | cut -d'"' -f2)
 
 echo -e "${BLUE}========================================${NC}"
-echo -e "${BLUE}  model.legal Build System${NC}"
+echo -e "${BLUE}  sandralc Build System${NC}"
 echo -e "${BLUE}  Versión: ${VERSION}${NC}"
 echo -e "${BLUE}========================================${NC}"
 echo ""
@@ -44,9 +44,9 @@ build_pip() {
     pip install -e "${PROJECT_ROOT}"
     echo ""
     echo -e "${GREEN}✓ Instalado como paquete editable${NC}"
-    echo -e "${BLUE}Comando disponible:${NC} model.legal"
+    echo -e "${BLUE}Comando disponible:${NC} sandralc"
     echo ""
-    model.legal --version
+    sandralc --version
 }
 
 build_pyinstaller() {
@@ -62,7 +62,7 @@ build_pyinstaller() {
     pyinstaller \
         --clean \
         --noconfirm \
-        --name "model.legal" \
+        --name "sandralc" \
         --add-data "config/institutions.json:config" \
         --add-data "config/kelsen_config.yaml:config" \
         --hidden-import chromadb \
@@ -77,11 +77,11 @@ build_pyinstaller() {
         --exclude-module matplotlib \
         --exclude-module tkinter \
         --exclude-module pytest \
-        "${PROJECT_ROOT}/model_legal.py"
+        "${PROJECT_ROOT}/sandralc.py"
     
     echo ""
     echo -e "${GREEN}✓ Ejecutable creado${NC}"
-    ls -lh "${PROJECT_ROOT}/dist/model.legal"*
+    ls -lh "${PROJECT_ROOT}/dist/sandralc"*
 }
 
 build_shiv() {
@@ -100,16 +100,16 @@ build_shiv() {
         --compressed \
         --compile-pyc \
         --extend-pythonpath \
-        --output-file "${PROJECT_ROOT}/dist/model.legal.pyz" \
-        --console-script model.legal 2>/dev/null || {
+        --output-file "${PROJECT_ROOT}/dist/sandralc.pyz" \
+        --console-script sandralc 2>/dev/null || {
         echo -e "${YELLOW}⚠️  Shiv no disponible, saltando...${NC}"
         return
     }
     
-    chmod +x "${PROJECT_ROOT}/dist/model.legal.pyz"
+    chmod +x "${PROJECT_ROOT}/dist/sandralc.pyz"
     
     echo ""
-    echo -e "${GREEN}✓ Archivo creado:${NC} dist/model.legal.pyz"
+    echo -e "${GREEN}✓ Archivo creado:${NC} dist/sandralc.pyz"
 }
 
 build_pex() {
@@ -124,16 +124,16 @@ build_pex() {
         "${PROJECT_ROOT}" \
         -r "${PROJECT_ROOT}/requirements.txt" \
         -e cli.main:cli \
-        -o "${PROJECT_ROOT}/dist/model.legal.pex" \
+        -o "${PROJECT_ROOT}/dist/sandralc.pex" \
         --python-shebang='/usr/bin/env python3' 2>/dev/null || {
         echo -e "${YELLOW}⚠️  PEX no disponible, saltando...${NC}"
         return
     }
     
-    chmod +x "${PROJECT_ROOT}/dist/model.legal.pex"
+    chmod +x "${PROJECT_ROOT}/dist/sandralc.pex"
     
     echo ""
-    echo -e "${GREEN}✓ Archivo creado:${NC} dist/model.legal.pex"
+    echo -e "${GREEN}✓ Archivo creado:${NC} dist/sandralc.pex"
 }
 
 # Menú de selección

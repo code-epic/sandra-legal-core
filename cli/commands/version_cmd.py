@@ -26,8 +26,8 @@ def show_version_history(document_id: str, store_path: str):
     DOCUMENT_ID: ID del documento
     
     Examples:
-        model.legal versions ley_12345
-        model.legal versions decreto_6789 --store-path ./versions
+        sandralc versions ley_12345
+        sandralc versions decreto_6789 --store-path ./versions
     """
     try:
         store = VersionStore(storage_path=store_path)
@@ -75,7 +75,7 @@ def compare_versions(document_id: str, version1: str, version2: str, store_path:
     VERSION2: Segunda versión a comparar
     
     Examples:
-        model.legal compare ley_12345 v1 v2
+        sandralc compare ley_12345 v1 v2
     """
     try:
         store = VersionStore(storage_path=store_path)

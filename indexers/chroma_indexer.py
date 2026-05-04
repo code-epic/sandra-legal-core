@@ -149,7 +149,7 @@ class ChromaIndexer:
                         'kelsen_level': str(chunk['metadata'].get('kelsen_level', 0)),
                         'document_type': chunk['metadata'].get('document_type', 'unknown'),
                         'article_title': chunk['metadata'].get('article_title', ''),
-                        # Campos jerrquicos del parser estructurado
+                        # Campos jerárquicos del parser estructurado
                         'category_title': chunk['metadata'].get('category_title', ''),
                         'section_title': chunk['metadata'].get('section_title', ''),
                         'page_number': chunk['metadata'].get('page_number', 0),
@@ -164,13 +164,21 @@ class ChromaIndexer:
                         'org_alcance': chunk['metadata'].get('org_alcance', ''),
                         'org_destinatarios': chunk['metadata'].get('org_destinatarios', ''),
                         'org_base_legal': chunk['metadata'].get('org_base_legal', ''),
+                        # Nuevos campos organizacionales extendidos
+                        'org_keywords': chunk['metadata'].get('org_keywords', ''),
+                        'mnp_tipo': chunk['metadata'].get('mnp_tipo', ''),
+                        'documento_nombre': chunk['metadata'].get('documento_nombre', ''),
+                        'documento_ruta': chunk['metadata'].get('documento_ruta', ''),
                     }
                     
-                    # Insertar en ChromaDB
+                    # Enriquecer texto del chunk con nombre del documento y ruta para embeddings
+                    enriched_text = self._enrich_chunk_text(chunk['text'], file_path, chunk['metadata'])
+                    
+                    # Insertar en ChromaDB con texto enriquecido
                     self.collection.add(
                         ids=[chunk['chunk_id']],
                         embeddings=[embedding],
-                        documents=[chunk['text']],
+                        documents=[enriched_text],
                         metadatas=[chroma_metadata]
                     )
                     indexed_chunks += 1
@@ -184,6 +192,9 @@ class ChromaIndexer:
                 'chunks_count': indexed_chunks,
                 'kelsen_level': classification.get('level', 0),
                 'document_type': classification.get('document_type', ''),
+                'mnp_tipo': classification.get('mnp_tipo', ''),
+                'unidad_administrativa': classification.get('unidad_administrativa', ''),
+                'org_keywords': classification.get('org_keywords', ''),
                 'status': 'indexed',
             })
             
@@ -216,6 +227,53 @@ class ChromaIndexer:
                 self.collection.delete(ids=results['ids'])
         except Exception:
             pass
+    
+    def _enrich_chunk_text(self, chunk_text: str, file_path: str, metadata: dict) -> str:
+        """
+        Enriquece el texto del chunk con nombre del documento y ruta para mejorar embeddings.
+        
+        Args:
+            chunk_text: Texto original del chunk
+            file_path: Ruta al archivo
+            metadata: Metadatos del chunk
+            
+        Returns:
+            Texto enriquecido con contexto organizacional
+        """
+        from pathlib import Path
+        
+        parts = []
+        
+        # Agregar nombre del documento
+        doc_name = metadata.get('documento_nombre', '') or Path(file_path).stem
+        if doc_name:
+            parts.append(f"Documento: {doc_name}")
+        
+        # Agregar ruta relativa
+        try:
+            rel_path = Path(file_path).relative_to(Path.cwd())
+            parts.append(f"Ruta: {rel_path}")
+        except ValueError:
+            parts.append(f"Ruta: {file_path}")
+        
+        # Agregar tipo MNP si existe
+        mnp_tipo = metadata.get('mnp_tipo', '')
+        if mnp_tipo:
+            parts.append(f"Tipo: {mnp_tipo}")
+        
+        # Agregar unidad administrativa si existe
+        unidad = metadata.get('org_unidad_administrativa', '')
+        if unidad:
+            parts.append(f"Unidad: {unidad}")
+        
+        # Agregar keywords organizacionales
+        org_keywords = metadata.get('org_keywords', '')
+        if org_keywords:
+            parts.append(f"Keywords: {org_keywords}")
+        
+        # Unir todo con el texto original
+        enriched = " | ".join(parts) + f" | Contenido: {chunk_text}"
+        return enriched
     
     def index_directory(self, directory: str, **kwargs) -> List[Dict[str, Any]]:
         """

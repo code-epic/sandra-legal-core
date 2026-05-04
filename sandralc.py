@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-model.legal - Sistema de Gestión Documental Legal Jerárquica
+sandralc - Sistema de Gestión Documental Legal Jerárquica
 
 Punto de entrada principal para el CLI.
 """

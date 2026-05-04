@@ -1,4 +1,4 @@
-# model.legal - Sistema de Gestión Documental Legal Jerárquica
+# sandralc - Sistema de Gestión Documental Legal Jerárquica
 
 [![Python](https://img.shields.io/badge/Python-3.14%2B-blue)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -31,9 +31,9 @@
 
 ## 🎯 Visión General
 
-### ¿Qué es model.legal?
+### ¿Qué es sandralc?
 
-`model.legal` es un sistema integral diseñado para gestionar documentos legales venezolanos aplicando la **teoría de la pirámide normativa de Hans Kelsen**. El sistema permite:
+`sandralc` es un sistema integral diseñado para gestionar documentos legales venezolanos aplicando la **teoría de la pirámide normativa de Hans Kelsen**. El sistema permite:
 
 - **Clasificación automática** de documentos según su jerarquía normativa (6 niveles)
 - **Búsqueda semántica** con comprensión contextual del contenido legal
@@ -492,8 +492,8 @@ Software:
 
 ```bash
 # 1. Clonar repositorio
-git clone https://github.com/code-epic/model.legal.git
-cd model.legal
+git clone https://github.com/code-epic/sandralc.git
+cd sandralc
 
 # 2. Crear entorno virtual
 python3.14 -m venv .venv
@@ -713,7 +713,7 @@ def test_multiples_modificadores(self):
 ## 📂 Estructura de Archivos
 
 ```
-model.legal/
+sandralc/
 ├── cli/
 │   └── commands/
 │       └── search_cmd.py          # Enrutamiento, intents, LLM streaming (1421 líneas)

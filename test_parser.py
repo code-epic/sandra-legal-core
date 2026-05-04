@@ -10,12 +10,12 @@ import os
 import sys
 
 # Asegurar que estamos en el directorio correcto
-os.chdir('/Users/macbook/dev/python/model.legal')
+os.chdir('/Users/macbook/dev/python/sandra-legal-core')
 
 from parser_debug import ParserDebug
 
 # Procesar el PDF
-pdf_path = "/Users/macbook/dev/python/model.legal/documents/decreto-n0-2166-mediante-el-cual-se-dicta-el-decreto-con-rango-valor-y-fuerza-de-ley-organica-de-seguridad-social-de-la-fuerza-armada-nacional-bolivariana-ley-negro-primero-20211025151724.pdf"
+pdf_path = "/Users/macbook/dev/python/sandra-legal-core/documents/decreto-n0-2166-mediante-el-cual-se-dicta-el-decreto-con-rango-valor-y-fuerza-de-ley-organica-de-seguridad-social-de-la-fuerza-armada-nacional-bolivariana-ley-negro-primero-20211025151724.pdf"
 
 print("="*80)
 print("ANÁLISIS DE PDF LEGAL")
@@ -53,7 +53,7 @@ if len(chunks) > 10:
     print(f"\n... y {len(chunks) - 10} chunks más")
 
 # Guardar logs en archivo
-log_file = "/Users/macbook/dev/python/model.legal/parser_debug.log"
+log_file = "/Users/macbook/dev/python/sandra-legal-core/parser_debug.log"
 with open(log_file, 'w', encoding='utf-8') as f:
     f.write("\n".join(parser.logs))
 print(f"\n\nLogs guardados en: {log_file}")

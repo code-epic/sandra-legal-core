@@ -103,6 +103,11 @@ class ParteOrganizacional:
     alcance: str = ""
     destinatarios: str = ""
     definiciones: List[str] = field(default_factory=list)
+    # Campos adicionales para búsqueda organizacional
+    org_keywords: List[str] = field(default_factory=list)  # Departamento, Gerencia, etc.
+    mnp_tipo: str = ""  # "Manual", "Normas de Procedimiento", "Instructivo"
+    documento_nombre: str = ""
+    documento_ruta: str = ""
 
 
 @dataclass
@@ -201,6 +206,11 @@ class DocumentMetadata:
             'normas_generales': self.parte_organizacional.normas_generales,
             'alcance': self.parte_organizacional.alcance,
             'destinatarios': self.parte_organizacional.destinatarios,
+            # Campos organizacionales extendidos
+            'org_keywords': ','.join(self.parte_organizacional.org_keywords[:20]),
+            'mnp_tipo': self.parte_organizacional.mnp_tipo,
+            'documento_nombre': self.parte_organizacional.documento_nombre,
+            'documento_ruta': self.parte_organizacional.documento_ruta,
         }
     
     @classmethod

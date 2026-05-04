@@ -18,7 +18,7 @@ import click
 from rich.console import Console
 
 from cli.commands.search_cmd import search_documents
-from cli.commands.index_cmd import index_directory, show_inventory
+from cli.commands.index_cmd import index_directory, show_inventory, delete_document
 from cli.commands.version_cmd import show_version_history, compare_versions
 from cli.commands.stats_cmd import show_statistics
 
@@ -59,6 +59,7 @@ def cli(ctx, info: bool):
 cli.add_command(search_documents)
 cli.add_command(index_directory, name='index')
 cli.add_command(show_inventory, name='inventory')
+cli.add_command(delete_document, name='delete')
 cli.add_command(show_version_history, name='versions')
 cli.add_command(compare_versions, name='compare')
 cli.add_command(show_statistics, name='stats')

@@ -19,7 +19,7 @@ BUILD_DIR="${PROJECT_ROOT}/build"
 DIST_DIR="${PROJECT_ROOT}/dist"
 
 echo -e "${BLUE}========================================${NC}"
-echo -e "${BLUE}  Build PyInstaller - model.legal${NC}"
+echo -e "${BLUE}  Build PyInstaller - sandralc${NC}"
 echo -e "${BLUE}========================================${NC}"
 echo ""
 
@@ -51,7 +51,7 @@ echo ""
 pyinstaller \
     --clean \
     --noconfirm \
-    --name "model.legal" \
+    --name "sandralc" \
     --add-data "config/institutions.json:config" \
     --add-data "config/kelsen_config.yaml:config" \
     --hidden-import chromadb \
@@ -75,27 +75,27 @@ pyinstaller \
     --exclude-module matplotlib \
     --exclude-module tkinter \
     --exclude-module pytest \
-    "${PROJECT_ROOT}/model_legal.py"
+    "${PROJECT_ROOT}/sandralc.py"
 
 # Verificar resultado
-if [ -f "${DIST_DIR}/model.legal" ] || [ -f "${DIST_DIR}/model.legal.exe" ]; then
+if [ -f "${DIST_DIR}/sandralc" ] || [ -f "${DIST_DIR}/sandralc.exe" ]; then
     echo ""
     echo -e "${GREEN}========================================${NC}"
     echo -e "${GREEN}  ✓ Build exitoso!${NC}"
     echo -e "${GREEN}========================================${NC}"
     echo ""
     echo -e "${BLUE}Ejecutable creado en:${NC}"
-    ls -lh "${DIST_DIR}/model.legal"* 2>/dev/null || true
+    ls -lh "${DIST_DIR}/sandralc"* 2>/dev/null || true
     echo ""
     echo -e "${YELLOW}Tamaño del ejecutable:${NC}"
-    du -h "${DIST_DIR}/model.legal"* 2>/dev/null | head -1 || true
+    du -h "${DIST_DIR}/sandralc"* 2>/dev/null | head -1 || true
     echo ""
     echo -e "${BLUE}Para probar:${NC}"
-    echo "  ${DIST_DIR}/model.legal --version"
+    echo "  ${DIST_DIR}/sandralc --version"
     echo ""
     echo -e "${YELLOW}Para instalar en el sistema:${NC}"
-    echo "  sudo cp ${DIST_DIR}/model.legal /usr/local/bin/"
-    echo "  sudo chmod +x /usr/local/bin/model.legal"
+    echo "  sudo cp ${DIST_DIR}/sandralc /usr/local/bin/"
+    echo "  sudo chmod +x /usr/local/bin/sandralc"
 else
     echo -e "${RED}✗ Error: No se encontró el ejecutable${NC}"
     exit 1

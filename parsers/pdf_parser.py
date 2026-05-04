@@ -107,6 +107,19 @@ class PDFParser(BaseParser):
                     chunk['metadata']['source_file'] = source_filename
                     chunk['metadata']['kelsen_level'] = classification.level.value
                     chunk['metadata']['document_type'] = classification.document_type
+                # Agregar campos organizacionales extendidos al primer chunk
+                if structured_chunks:
+                    first_chunk = structured_chunks[0]
+                    if 'mnp_tipo' not in first_chunk['metadata']:
+                        mnp_tipo = ChunkMetadataExtractor._detect_mnp_type(full_text)
+                        if mnp_tipo:
+                            first_chunk['metadata']['mnp_tipo'] = mnp_tipo
+                    if 'org_keywords' not in first_chunk['metadata']:
+                        org_keywords = ChunkMetadataExtractor._extract_org_keywords(full_text)
+                        if org_keywords:
+                            first_chunk['metadata']['org_keywords'] = '; '.join(org_keywords)
+                    first_chunk['metadata']['documento_nombre'] = file_info['filename']
+                    first_chunk['metadata']['documento_ruta'] = str(Path(file_path).resolve())
             else:
                 # Fallback: chunking naive con extracción de metadata
                 raw_chunks = self.chunk_text(full_text)
@@ -115,6 +128,7 @@ class PDFParser(BaseParser):
                     chunks=raw_chunks,
                     document_type=classification.document_type,
                     kelsen_level=classification.level.value,
+                    file_path=file_path,
                 )
                 source_filename = file_info['filename']
                 for chunk in structured_chunks:

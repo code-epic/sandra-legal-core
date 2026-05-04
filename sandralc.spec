@@ -12,19 +12,74 @@ block_cipher = None
 
 # Collect all dependencies
 chroma_data = collect_data_files('chromadb', include_py_files=True)
-transformers_data = collect_data_files('sentence_transformers', include_py_files=True)
+sentence_transformers_all = collect_all('sentence_transformers')
 mcp_data = collect_data_files('mcp', include_py_files=True)
 
+# Collect all pkg_resources and setuptools submodules
+pkg_resources_submodules = collect_submodules('pkg_resources')
+setuptools_submodules = collect_submodules('setuptools')
+
 a = Analysis(
-    ['model_legal.py'],
-    pathex=[],
-    binaries=[],
+    ['sandralc.py'],
+    pathex=['.'],
+    binaries=[
+        *sentence_transformers_all[1],  # binaries
+    ],
     datas=[
         *chroma_data,
-        *transformers_data,
+        *sentence_transformers_all[0],  # datas
         *mcp_data,
+        ('config/kelsen_config.yaml', 'config'),
+        ('config/institutions.json', 'config'),
     ],
     hiddenimports=[
+        # Local modules
+        'cli',
+        'cli.main',
+        'cli.commands',
+        'cli.commands.index_cmd',
+        'cli.commands.search_cmd',
+        'cli.commands.stats_cmd',
+        'cli.commands.version_cmd',
+        'extractors',
+        'extractors.base_extractor',
+        'extractors.ley_extractor',
+        'extractors.decreto_extractor',
+        'extractors.circular_extractor',
+        'extractors.manual_extractor',
+        'extractors.gaceta_extractor',
+        'extractors.sentencia_extractor',
+        'parsers',
+        'parsers.base_parser',
+        'parsers.pdf_parser',
+        'parsers.docx_parser',
+        'parsers.text_parser',
+        'parsers.image_parser',
+        'parsers.csv_parser',
+        'parsers.parser_factory',
+        'parsers.chunk_metadata',
+        'indexers',
+        'indexers.chroma_indexer',
+        'indexers.version_store',
+        'search',
+        'search.kelsen_searcher',
+        'search.search_filters',
+        'core',
+        'core.kelsen_classifier',
+        'core.metadata_schema',
+        'core.file_inventory',
+        'core.utils',
+        # sentence_transformers full
+        *sentence_transformers_all[2],  # pure modules
+        # pytesseract
+        'pytesseract',
+        # scipy (required by sentence_transformers)
+        'scipy',
+        'scipy.spatial',
+        'scipy.spatial.distance',
+        # pkg_resources and setuptools
+        *pkg_resources_submodules,
+        *setuptools_submodules,
         # chromadb
         'chromadb',
         'chromadb.api',
@@ -69,8 +124,17 @@ a = Analysis(
         'concurrent.futures',
         'importlib.metadata',
         'pkg_resources',
+        'pkg_resources.extern',
         'distutils',
         'distutils.util',
+        # jaraco (required by pkg_resources)
+        'jaraco',
+        'jaraco.functools',
+        'jaraco.context',
+        'jaraco.collections',
+        'jaraco.text',
+        # platformdirs (required by pkg_resources)
+        'platformdirs',
     ],
     hookspath=[],
     hooksconfig={},
@@ -78,7 +142,6 @@ a = Analysis(
     excludes=[
         'tkinter',
         'matplotlib',
-        'scipy',
         'jupyter',
         'notebook',
         'IPython',

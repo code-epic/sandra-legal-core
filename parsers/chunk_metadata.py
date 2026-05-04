@@ -58,6 +58,24 @@ _DOC_TYPE_PATTERNS = [
     ('DECRETO', re.compile(r'Decreto\s+N[°º]', re.IGNORECASE)),
 ]
 
+# Patrones para detectar tipo MNP
+_MNP_TYPE_PATTERNS = [
+    ('Manual de Normas y Procedimiento', re.compile(r'manual\s+de\s+normas\s+y\s+procedimiento', re.IGNORECASE)),
+    ('Manual de Procedimiento', re.compile(r'manual\s+de\s+procedimiento', re.IGNORECASE)),
+    ('Manual', re.compile(r'manual\s+(?:administrativo|operativo|interno)', re.IGNORECASE)),
+    ('Normas de Procedimiento', re.compile(r'normas\s+y\s+procedimiento', re.IGNORECASE)),
+    ('Instructivo', re.compile(r'instructivo', re.IGNORECASE)),
+    ('Lineamiento', re.compile(r'lineamiento', re.IGNORECASE)),
+]
+
+# Keywords organizacionales
+_ORG_KEYWORDS_PATTERNS = [
+    'departamento', 'gerencia', 'dirección', 'direccion', 'unidad',
+    'coordinación', 'coordinacion', 'división', 'division', 'sección',
+    'seccion', 'oficina', 'superintendencia', 'intendencia',
+    'comisión', 'comision', 'comité', 'comite',
+]
+
 
 class ChunkMetadataExtractor:
     """
@@ -209,7 +227,8 @@ class ChunkMetadataExtractor:
     
     @classmethod
     def enrich_chunks(cls, text: str, chunks: List[str], 
-                      document_type: str = '', kelsen_level: int = 0) -> List[Dict[str, Any]]:
+                      document_type: str = '', kelsen_level: int = 0,
+                      file_path: str = '') -> List[Dict[str, Any]]:
         """
         Enriquece una lista de chunks con metadata extraída.
         
@@ -218,10 +237,13 @@ class ChunkMetadataExtractor:
             chunks: Lista de strings (chunks de texto)
             document_type: Tipo de documento
             kelsen_level: Nivel Kelsen
+            file_path: Ruta al archivo (opcional)
             
         Returns:
             Lista de chunks con metadata enriquecida
         """
+        from pathlib import Path
+        
         enriched = []
         
         # Estado actual para propagar contexto jerárquico
@@ -230,6 +252,19 @@ class ChunkMetadataExtractor:
         
         # Extraer campos organizacionales del documento completo (una sola vez)
         org_fields = cls._extract_org_fields(text)
+        
+        # Extraer tipo MNP
+        mnp_tipo = cls._detect_mnp_type(text)
+        
+        # Extraer keywords organizacionales
+        org_keywords = cls._extract_org_keywords(text)
+        
+        # Nombre y ruta del documento
+        doc_name = ''
+        doc_ruta = ''
+        if file_path:
+            doc_name = Path(file_path).stem
+            doc_ruta = str(Path(file_path).resolve())
         
         for i, chunk_text in enumerate(chunks):
             metadata = cls.extract(chunk_text, document_type, kelsen_level)
@@ -246,9 +281,18 @@ class ChunkMetadataExtractor:
             if not metadata.get('category_title') and current_category:
                 metadata['category_title'] = current_category
             
-            # Agregar campos organizacionales solo al primer chunk
-            if i == 0 and org_fields:
-                metadata.update(org_fields)
+            # Agregar campos organizacionales al primer chunk
+            if i == 0:
+                if org_fields:
+                    metadata.update(org_fields)
+                if mnp_tipo:
+                    metadata['mnp_tipo'] = mnp_tipo
+                if org_keywords:
+                    metadata['org_keywords'] = '; '.join(org_keywords)
+                if doc_name:
+                    metadata['documento_nombre'] = doc_name
+                if doc_ruta:
+                    metadata['documento_ruta'] = doc_ruta
             
             enriched.append({
                 'chunk_id': f"chunk_{i}",
@@ -258,3 +302,23 @@ class ChunkMetadataExtractor:
             })
         
         return enriched
+    
+    @classmethod
+    def _detect_mnp_type(cls, text: str) -> str:
+        """Detecta el tipo de documento MNP"""
+        for mnp_type, pattern in _MNP_TYPE_PATTERNS:
+            if pattern.search(text):
+                return mnp_type
+        return ''
+    
+    @classmethod
+    def _extract_org_keywords(cls, text: str) -> List[str]:
+        """Extrae keywords organizacionales del texto"""
+        found = []
+        text_lower = text.lower()
+        
+        for keyword in _ORG_KEYWORDS_PATTERNS:
+            if keyword in text_lower:
+                found.append(keyword.capitalize())
+        
+        return found[:10]

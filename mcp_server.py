@@ -14,7 +14,7 @@ from typing import Optional
 
 from mcp.server.fastmcp import FastMCP
 
-# Importar componentes de model.legal
+# Importar componentes de sandralc
 sys.path.insert(0, str(Path(__file__).parent))
 
 import chromadb
@@ -161,7 +161,7 @@ RESPUESTA:"""
     raise ValueError(f"Provider desconocido: {model}")
 
 
-mcp = FastMCP("model.legal")
+mcp = FastMCP("sandralc")
 
 
 @mcp.tool()

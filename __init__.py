@@ -1,5 +1,5 @@
 """
-model.legal - Sistema de Gestión Documental Legal Jerárquica
+sandralc - Sistema de Gestión Documental Legal Jerárquica
 Basado en la Pirámide de Kelsen
 """
 

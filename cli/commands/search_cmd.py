@@ -917,17 +917,32 @@ _ORG_FIELDS = [
     'org_destinatarios', 'org_base_legal',
 ]
 
+# Nuevos campos organizacionales extendidos
+_ORG_EXTENDED_FIELDS = [
+    'org_keywords', 'mnp_tipo', 'documento_nombre', 'documento_ruta',
+]
+
 
 def _search_organizational(collection, query: str,
                            n_results: int = 20) -> List[Dict[str, Any]]:
     """
-    Búsqueda por metadata organizacional.
+    Búsqueda por metadata organizacional mejorada.
     
-    Extrae términos relevantes de la consulta y busca en campos org_*.
+    Cuando el usuario busca "Departamento X" o "Gerencia Y",
+    busca en todos los campos organizacionales incluyendo:
+    - unidad_administrativa, destinatarios, alcance
+    - org_keywords (departamento, gerencia, dirección, etc.)
+    - mnp_tipo (Manual, Normas de Procedimiento, etc.)
+    - documento_nombre y documento_ruta
+    
     ChromaDB no soporta $contains para substring search, así que filtramos
     en Python después de obtener los documentos organizacionales.
     """
     query_lower = query.lower()
+    
+    # Extraer entidad buscada (nombre del departamento/gerencia)
+    entity_name = _extract_org_entity(query)
+    
     # Extraer palabras significativas (excluyendo stop words)
     stop_words = {'el', 'la', 'los', 'las', 'de', 'del', 'en', 'un', 'una',
                    'que', 'es', 'son', 'para', 'por', 'con', 'sin', 'sobre',
@@ -935,36 +950,55 @@ def _search_organizational(collection, query: str,
                    'resumen', 'dame', 'muestra', 'informacion', 'información'}
     terms = [w for w in re.findall(r'\b\w{3,}\b', query_lower) if w not in stop_words]
     
-    if not terms:
+    if not terms and not entity_name:
         return []
     
-    # Obtener solo documentos organizacionales (limitar por rendimiento)
+    # Obtener documentos organizacionales y legales (más amplio)
     try:
-        org_chunks = collection.get(
-            where={'document_type': {'$in': ['MANUAL', 'LINEAMIENTO', 'INSTRUCTIVO', 'NORMATIVA']}},
-            include=['metadatas', 'documents'],
-            limit=2000
+        all_chunks = collection.get(
+            limit=3000,
+            include=['metadatas', 'documents']
         )
         
-        if not org_chunks or not org_chunks['ids']:
+        if not all_chunks or not all_chunks['ids']:
             return []
         
-        # Filtrar en Python por coincidencia en campos org_*
+        # Filtrar en Python por coincidencia en campos organizacionales
         formatted = []
         rank = 1
-        for doc_id, text, meta in zip(org_chunks['ids'], org_chunks['documents'], org_chunks['metadatas']):
-            # Buscar términos en campos organizacionales
+        for doc_id, text, meta in zip(all_chunks['ids'], all_chunks['documents'], all_chunks['metadatas']):
             score = 0
+            
+            # Buscar en campos organizacionales principales
             for field in _ORG_FIELDS:
                 field_val = meta.get(field, '').lower()
                 for term in terms:
                     if term in field_val:
+                        score += 25  # Mayor peso a campos org
+                
+                # Si hay entidad específica, buscar también
+                if entity_name and entity_name.lower() in field_val:
+                    score += 40
+            
+            # Buscar en campos extendidos (org_keywords, mnp_tipo, documento_nombre)
+            for field in _ORG_EXTENDED_FIELDS:
+                field_val = meta.get(field, '').lower()
+                for term in terms:
+                    if term in field_val:
                         score += 20
+                
+                if entity_name and entity_name.lower() in field_val:
+                    score += 30
             
             # Bonus por coincidencia en texto completo
             for term in terms:
                 if term in text.lower():
-                    score += 5
+                    score += 3
+            
+            # Bonus extra si la consulta menciona "departamento" o "gerencia" literalmente
+            for kw in ['departamento', 'gerencia', 'dirección', 'direccion', 'unidad']:
+                if kw in query_lower and kw in text.lower():
+                    score += 10
             
             if score > 0:
                 formatted.append({
@@ -983,6 +1017,35 @@ def _search_organizational(collection, query: str,
         
     except Exception:
         return []
+
+
+def _extract_org_entity(query: str) -> str:
+    """
+    Extrae el nombre de la entidad organizacional de la consulta.
+    
+    Ejemplo: "Departamento de Recursos Humanos" -> "Recursos Humanos"
+    
+    Args:
+        query: Texto de la consulta
+        
+    Returns:
+        Nombre de la entidad extraída
+    """
+    query_lower = query.lower()
+    
+    # Patrones para extraer entidad
+    patterns = [
+        r'(?:departamento|gerencia|dirección|direccion|unidad|coordinación|coordinacion)\s+(?:de|del)?\s+(.+?)(?:\s+y|\s+en|\s+para|\s+de\s+la|$)',
+        r'(?:manual|normas|procedimiento|instructivo)\s+(?:de|del)?\s+(.+?)(?:\s+y|\s+en|\s+para|$)',
+    ]
+    
+    for pattern in patterns:
+        match = re.search(pattern, query_lower)
+        if match:
+            return match.group(1).strip().title()
+    
+    # Si no hay patrón específico, devolver la consulta limpia
+    return query.strip()
 
 
 def _group_by_document(results: List[Dict[str, Any]],

@@ -29,17 +29,17 @@ shiv \
     --compressed \
     --compile-pyc \
     --extend-pythonpath \
-    --output-file "${PROJECT_ROOT}/dist/model.legal.pyz" \
-    --console-script model.legal \
+    --output-file "${PROJECT_ROOT}/dist/sandralc.pyz" \
+    --console-script sandralc \
     --python "/usr/bin/env python3"
 
 # Hacer ejecutable
-chmod +x "${PROJECT_ROOT}/dist/model.legal.pyz"
+chmod +x "${PROJECT_ROOT}/dist/sandralc.pyz"
 
-echo "✅ Ejecutable creado: dist/model.legal.pyz"
+echo "✅ Ejecutable creado: dist/sandralc.pyz"
 echo ""
 echo "Uso:"
-echo "  ./dist/model.legal.pyz --help"
+echo "  ./dist/sandralc.pyz --help"
 echo ""
 echo "O instalar globalmente:"
-echo "  sudo cp dist/model.legal.pyz /usr/local/bin/model.legal"
+echo "  sudo cp dist/sandralc.pyz /usr/local/bin/sandralc"

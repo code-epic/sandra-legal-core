@@ -1,5 +1,5 @@
 #======================================================================
-# Makefile - model.legal
+# Makefile - sandralc
 # Autor: Code Epic Technologies
 # Comandos de build y desarrollo
 #======================================================================
@@ -10,7 +10,7 @@
 PYTHON := python3
 VENV := .venv
 VENV_BIN := $(VENV)/bin
-PROJECT_NAME := model.legal
+PROJECT_NAME := sandralc
 VERSION := $(shell grep 'version' pyproject.toml | head -1 | cut -d'"' -f2)
 
 # Colores
@@ -25,14 +25,14 @@ NC := \033[0m
 #======================================================================
 
 help: ## Muestra esta ayuda
-	@echo "$(BLUE)model.legal $(VERSION) - Comandos disponibles:$(NC)"
+	@echo "$(BLUE)sandralc $(VERSION) - Comandos disponibles:$(NC)"
 	@echo ""
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(YELLOW)%-20s$(NC) %s\n", $$1, $$2}'
 
 install: ## Instala el paquete en modo desarrollo
 	@echo "$(BLUE)→ Instalando en modo desarrollo...$(NC)"
 	$(VENV_BIN)/pip install -e .
-	@echo "$(GREEN)✓ Instalado. Usa: model.legal --help$(NC)"
+	@echo "$(GREEN)✓ Instalado. Usa: sandralc --help$(NC)"
 
 dev: ## Configura entorno de desarrollo completo
 	@echo "$(BLUE)→ Configurando entorno de desarrollo...$(NC)"
@@ -78,7 +78,7 @@ test: ## Ejecuta tests
 
 test-cov: ## Ejecuta tests con cobertura
 	@echo "$(BLUE)→ Ejecutando tests con cobertura...$(NC)"
-	$(VENV_BIN)/pytest tests/ --cov=model.legal --cov-report=html
+	$(VENV_BIN)/pytest tests/ --cov=sandralc --cov-report=html
 
 lint: ## Ejecuta linting
 	@echo "$(BLUE)→ Ejecutando linting...$(NC)"
@@ -115,7 +115,7 @@ clean-all: clean ## Limpieza completa incluyendo entorno virtual
 	@echo "$(GREEN)✓ Limpieza completa$(NC)"
 
 run: ## Ejecuta el CLI
-	$(VENV_BIN)/model.legal
+	$(VENV_BIN)/sandralc
 
 shell: ## Abre shell de Python con el proyecto cargado
 	$(VENV_BIN)/ipython
@@ -158,7 +158,7 @@ tag: ## Crea un tag de git para la versión actual
 release: clean build-all ## Prepara release completo
 	@echo "$(BLUE)→ Preparando release v$(VERSION)...$(NC)"
 	@mkdir -p releases/
-	@cp dist/model.legal releases/model.legal-$(VERSION)-$(shell uname -s | tr '[:upper:]' '[:lower:]')
+	@cp dist/sandralc releases/sandralc-$(VERSION)-$(shell uname -s | tr '[:upper:]' '[:lower:]')
 	@echo "$(GREEN)✓ Release preparado en releases/$(NC)"
 
 #======================================================================

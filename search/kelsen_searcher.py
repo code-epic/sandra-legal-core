@@ -7,7 +7,8 @@ import warnings
 warnings.filterwarnings('ignore')
 
 import os
-from typing import Dict, List, Any, Optional
+import re
+from typing import Dict, List, Any, Optional, Tuple
 from dataclasses import dataclass
 
 import chromadb
@@ -38,7 +39,15 @@ class KelsenSearcher:
     - Tipo de documento
     - Estado de vigencia
     - Códigos MNP
+    - Búsqueda organizacional (Departamento, Gerencia)
     """
+    
+    ORG_KEYWORDS = [
+        'departamento', 'gerencia', 'dirección', 'direccion', 'unidad',
+        'coordinación', 'coordinacion', 'división', 'division', 'sección',
+        'seccion', 'oficina', 'superintendencia', 'intendencia',
+        'comisión', 'comision', 'comité', 'comite',
+    ]
     
     def __init__(self, host: str = "localhost", port: int = 8200,
                  collection_name: str = "documentos_legales"):
@@ -66,6 +75,164 @@ class KelsenSearcher:
             )
             self.collection = self.client.get_collection(name=self.collection_name)
     
+    def is_organizational_query(self, query: str) -> bool:
+        """
+        Detecta si la consulta es de tipo organizacional.
+        
+        Args:
+            query: Texto de la consulta
+            
+        Returns:
+            True si es una consulta organizacional
+        """
+        query_lower = query.lower()
+        
+        # Verificar keywords organizacionales
+        for keyword in self.ORG_KEYWORDS:
+            if keyword in query_lower:
+                return True
+        
+        # Verificar patrones como "manual de", "normas de", "procedimiento de"
+        org_patterns = [
+            r'manual\s+de',
+            r'normas\s+(?:y\s+)?procedimiento',
+            r'instructivo',
+            r'lineamiento',
+            r'procedimiento\s+de',
+        ]
+        
+        for pattern in org_patterns:
+            if re.search(pattern, query_lower):
+                return True
+        
+        return False
+    
+    def search_organizational(
+        self,
+        query: str,
+        n_results: int = 20,
+    ) -> List[Dict[str, Any]]:
+        """
+        Búsqueda organizacional con contexto completo.
+        
+        Cuando el usuario busca "Departamento X" o "Gerencia Y",
+        devuelve todos los documentos relacionados con el mayor contexto posible.
+        
+        Args:
+            query: Texto de búsqueda organizacional
+            n_results: Número máximo de resultados
+            
+        Returns:
+            Lista de documentos organizacionales con contexto completo
+        """
+        self.connect()
+        
+        query_lower = query.lower()
+        
+        # Extraer entidad buscada (nombre del departamento/gerencia)
+        entity_name = self._extract_org_entity(query)
+        
+        # Construir filtros para búsqueda por metadatos
+        where_conditions = []
+        
+        # Buscar en org_keywords
+        for keyword in self.ORG_KEYWORDS:
+            if keyword in query_lower:
+                where_conditions.append({
+                    'org_keywords': {'$contains': keyword.capitalize()}
+                })
+        
+        # Buscar en unidad_administrativa
+        if entity_name:
+            where_conditions.append({
+                'org_unidad_administrativa': {'$contains': entity_name}
+            })
+            where_conditions.append({
+                'documento_nombre': {'$contains': entity_name}
+            })
+        
+        # Si hay condiciones, buscar por metadatos
+        org_results = []
+        if where_conditions:
+            try:
+                # Buscar con OR de condiciones
+                for condition in where_conditions:
+                    try:
+                        results = self.collection.get(
+                            where=condition,
+                            include=['documents', 'metadatas'],
+                            limit=n_results
+                        )
+                        if results and results['ids']:
+                            for i, doc_id in enumerate(results['ids']):
+                                # Evitar duplicados
+                                if not any(r['id'] == doc_id for r in org_results):
+                                    org_results.append({
+                                        'id': doc_id,
+                                        'text': results['documents'][i] if results['documents'] else '',
+                                        'metadata': results['metadatas'][i] if results['metadatas'] else {},
+                                        'source': 'metadata',
+                                    })
+                    except Exception:
+                        continue
+            except Exception:
+                pass
+        
+        # También hacer búsqueda semántica para complementar
+        try:
+            query_embedding = generate_vector(query)
+            if query_embedding:
+                semantic_results = self.collection.query(
+                    query_embeddings=[query_embedding],
+                    n_results=n_results,
+                    include=['documents', 'metadatas', 'distances']
+                )
+                
+                if semantic_results and semantic_results['ids']:
+                    for i, doc_id in enumerate(semantic_results['ids'][0]):
+                        # Evitar duplicados
+                        if not any(r['id'] == doc_id for r in org_results):
+                            distance = semantic_results['distances'][0][i] if semantic_results['distances'] else 0.0
+                            score = 1.0 - min(distance, 1.0)
+                            org_results.append({
+                                'id': doc_id,
+                                'text': semantic_results['documents'][0][i] if semantic_results['documents'] else '',
+                                'metadata': semantic_results['metadatas'][0][i] if semantic_results['metadatas'] else {},
+                                'score': score,
+                                'source': 'semantic',
+                            })
+        except Exception:
+            pass
+        
+        return org_results[:n_results]
+    
+    def _extract_org_entity(self, query: str) -> str:
+        """
+        Extrae el nombre de la entidad organizacional de la consulta.
+        
+        Ejemplo: "Departamento de Recursos Humanos" -> "Recursos Humanos"
+        
+        Args:
+            query: Texto de la consulta
+            
+        Returns:
+            Nombre de la entidad extraída
+        """
+        query_lower = query.lower()
+        
+        # Patrones para extraer entidad
+        patterns = [
+            r'(?:departamento|gerencia|dirección|direccion|unidad|coordinación|coordinacion)\s+(?:de|del)?\s+(.+?)(?:\s+y|\s+en|\s+para|\s+de\s+la|$)',
+        ]
+        
+        for pattern in patterns:
+            match = re.search(pattern, query_lower)
+            if match:
+                return match.group(1).strip().title()
+        
+        # Si no hay patrón específico, devolver la consulta limpia
+        return query.strip()
+    
     def search(
         self,
         query: str,
@@ -86,6 +253,23 @@ class KelsenSearcher:
             Lista de resultados
         """
         self.connect()
+        
+        # Si es consulta organizacional, usar búsqueda especializada
+        if self.is_organizational_query(query):
+            org_results = self.search_organizational(query, n_results)
+            # Convertir a SearchResult
+            search_results = []
+            for r in org_results:
+                score = r.get('score', 0.8)
+                distance = 1.0 - score
+                search_results.append(SearchResult(
+                    id=r['id'],
+                    text=r['text'],
+                    metadata=r['metadata'],
+                    distance=distance,
+                    score=score,
+                ))
+            return search_results
         
         # Generar embedding de la consulta
         query_embedding = generate_vector(query)

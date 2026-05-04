@@ -1,6 +1,6 @@
 #!/bin/bash
 #======================================================================
-# install.sh - Script de instalación para model.legal
+# install.sh - Script de instalación para sandra-legal-core
 # Instala todas las dependencias del proyecto
 #======================================================================
 
@@ -14,7 +14,7 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 echo -e "${BLUE}========================================${NC}"
-echo -e "${BLUE}  Instalación de model.legal${NC}"
+echo -e "${BLUE}  Instalación de sandra-legal-core${NC}"
 echo -e "${BLUE}========================================${NC}"
 echo ""
 
