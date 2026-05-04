@@ -1,0 +1,379 @@
+# Configuración de la Pirámide de Kelsen - Sistema Legal Venezolano
+# Niveles jerárquicos de normas legales
+
+kelsen_hierarchy:
+  # NIVEL 1: CONSTITUCIÓN (Cúspide)
+  level_1:
+    name: "CONSTITUCIÓN"
+    description: "Norma suprema del ordenamiento jurídico"
+    rank: 1
+    document_types:
+      - CONSTITUCION
+      - TRATADO_DDHH
+    patterns:
+      - regex: "CONSTITUCIÓN DE LA REPÚBLICA BOLIVARIANA DE VENEZUELA"
+        weight: 10
+      - regex: "CRBV"
+        weight: 8
+      - regex: "TITULO (I|II|III)"
+        weight: 5
+      - regex: "CAPITULO [IVX]+"
+        weight: 3
+      - regex: "ARTICULO (1|2|3|4|5)"
+        weight: 3
+    structure:
+      - TITULO
+      - CAPITULO
+      - SECCION
+      - ARTICULO
+    examples:
+      - "Constitución de la República Bolivariana de Venezuela (1999)"
+      - "Convención Americana de Derechos Humanos"
+    priority_keywords:
+      - "DERECHOS FUNDAMENTALES"
+      - "ESTADO VENEZOLANO"
+      - "PODER PUBLICO"
+    
+  # NIVEL 2: LEYES ORGÁNICAS
+  level_2:
+    name: "LEY_ORGANICA"
+    description: "Leyes que regulan estructura del Estado o derechos fundamentales"
+    rank: 2
+    document_types:
+      - LEY_ORGANICA
+      - DECRETO_LEY
+    patterns:
+      - regex: "LEY ORGANICA"
+        weight: 10
+      - regex: "DECRETO CON RANGO, VALOR Y FUERZA DE LEY"
+        weight: 9
+      - regex: "DECRETO LEY"
+        weight: 8
+      - regex: "TITULO (I|II|III|IV|V|VI|VII|VIII|IX|X)"
+        weight: 4
+      - regex: "CAPITULO [IVX]+"
+        weight: 3
+      - regex: "ARTICULO [0-9]+"
+        weight: 2
+    structure:
+      - TITULO
+      - CAPITULO
+      - ARTICULO
+      - DISPOSICIONES_TRANSITORIAS
+      - DISPOSICIONES_FINALES
+    examples:
+      - "Ley Orgánica de Seguridad Social de la FANB (Ley Negro Primero)"
+      - "Ley Orgánica de la Administración Pública"
+    priority_keywords:
+      - "DECRETO N°"
+      - "GACETA OFICIAL"
+      - "PODER PUBLICO"
+      - "ORGANISMO"
+    
+  # NIVEL 3: LEYES ORDINARIAS
+  level_3:
+    name: "LEY_ORDINARIA"
+    description: "Leyes que regulan materias comunes"
+    rank: 3
+    document_types:
+      - LEY_ORDINARIA
+      - LEY
+      - RESOLUCION_LEGISLATIVA
+    patterns:
+      - regex: "^LEY [0-9]+"
+        weight: 8
+      - regex: "LEY DE"
+        weight: 7
+      - regex: "RESOLUCION LEGISLATIVA"
+        weight: 6
+      - regex: "TITULO [IVX0-9]+"
+        weight: 3
+      - regex: "CAPITULO [IVX0-9]+"
+        weight: 2
+      - regex: "ARTICULO [0-9]+"
+        weight: 1
+    structure:
+      - TITULO
+      - CAPITULO
+      - ARTICULO
+    examples:
+      - "Ley de Impuesto sobre la Renta"
+      - "Ley del IVA"
+      - "Ley de Mercado de Valores"
+    priority_keywords:
+      - "ASAMBLEA NACIONAL"
+      - "PODER LEGISLATIVO"
+      - "GACETA OFICIAL"
+    
+  # NIVEL 4: REGLAMENTOS Y NORMAS ADMINISTRATIVAS
+  level_4:
+    name: "REGLAMENTO"
+    description: "Normas que desarrollan leyes o regulan procedimientos administrativos"
+    rank: 4
+    document_types:
+      - REGLAMENTO
+      - CIRCULAR
+      - PROVIDENCIA
+      - ORDENANZA
+      - DECRETO_PRESIDENCIAL
+    patterns:
+      - regex: "REGLAMENTO DE LA LEY"
+        weight: 9
+      - regex: "CIRCULAR [A-Z]?[0-9]+"
+        weight: 8
+      - regex: "PROVIDENCIA [A-Z]?[0-9]+"
+        weight: 8
+      - regex: "DECRETO N° [0-9]+"
+        weight: 7
+      - regex: "ORDENANZA [A-Z]?[0-9]+"
+        weight: 6
+      - regex: "NUMERAL [0-9]+"
+        weight: 4
+      - regex: "CONSIDERANDO"
+        weight: 3
+      - regex: "RESUELVE"
+        weight: 3
+    structure:
+      - TITULO
+      - CAPITULO
+      - ARTICULO
+      - NUMERAL
+    examples:
+      - "Reglamento de la Ley de Seguridad Social"
+      - "Circular N° 001-SENIAT-2024"
+      - "Providencia N° 005-IPSFA-2023"
+    priority_keywords:
+      - "REGLAMENTA"
+      - "DESARROLLA"
+      - "ESTABLECE"
+      - "DISPONE"
+    
+  # NIVEL 5: MANUALES, INSTRUCTIVOS Y GUÍAS
+  level_5:
+    name: "MANUAL"
+    description: "Documentos de carácter operativo y procedimental"
+    rank: 5
+    document_types:
+      - MANUAL
+      - INSTRUCTIVO
+      - GUIA
+      - PROTOCOLO
+      - LINEAMIENTO
+    patterns:
+      - regex: "MANUAL DE"
+        weight: 8
+      - regex: "INSTRUCTIVO [A-Z]?[0-9]+"
+        weight: 7
+      - regex: "GUIA DE"
+        weight: 6
+      - regex: "PROTOCOLO [A-Z]?[0-9]+"
+        weight: 6
+      - regex: "LINEAMIENTOS [A-Z]?[0-9]+"
+        weight: 6
+      - regex: "[A-Z]{2}-[A-Z]{2}-[A-Z]-[0-9]{2}-[0-9]"
+        weight: 10
+      - regex: "MNP-[0-9]+-[A-Z]+-[0-9]+"
+        weight: 9
+      - regex: "SECCION [A-Z]"
+        weight: 4
+      - regex: "NUMERAL [0-9]+"
+        weight: 3
+      - regex: "PASO [0-9]+"
+        weight: 3
+      - regex: "PROCEDIMIENTO"
+        weight: 5
+    structure:
+      - CAPITULO
+      - SECCION
+      - NUMERAL
+      - PROCEDIMIENTO
+    examples:
+      - "Manual de Normas y Procedimientos MNP-001-IPSFA-2024"
+      - "Instructivo IN-PA-P-13-0"
+      - "Guía de Procedimientos Administrativos"
+    priority_keywords:
+      - "DEBERA"
+      - "DEBE"
+      - "PROCEDIMIENTO"
+      - "FLUJO"
+      - "PASOS"
+    
+  # NIVEL 6: ACTOS INDIVIDUALES
+  level_6:
+    name: "ACTO_INDIVIDUAL"
+    description: "Decisiones que afectan a partes específicas"
+    rank: 6
+    document_types:
+      - SENTENCIA
+      - RESOLUCION_INDIVIDUAL
+      - CONTRATO
+      - ACTA
+      - ACUERDO
+    patterns:
+      - regex: "SENTENCIA N° [0-9]+-[0-9]+"
+        weight: 10
+      - regex: "EXPEDIENTE N° [0-9]+"
+        weight: 8
+      - regex: "CONTRATO N° [0-9]+"
+        weight: 7
+      - regex: "ACTA N° [0-9]+"
+        weight: 6
+      - regex: "JUZGADO"
+        weight: 5
+      - regex: "SALA [A-Z]+"
+        weight: 4
+    structure:
+      - ANTECEDENTES
+      - CONSIDERANDOS
+      - RESUELVE
+    examples:
+      - "Sentencia N° 1234-2024 del TSJ"
+      - "Resolución de Contratación N° 567-IPSFA-2024"
+    priority_keywords:
+      - "VISTOS"
+      - "CONSIDERANDOS"
+      - "RESUELVE"
+      - "PARTES"
+
+# Configuración de la Gaceta Oficial
+gaceta_oficial:
+  patterns:
+    - regex: "GACETA OFICIAL DE LA REPÚBLICA BOLIVARIANA DE VENEZUELA"
+      weight: 10
+    - regex: "AÑO [CDILMVX]+ - MES [IVX]+"
+      weight: 8
+    - regex: "N° [0-9]+ (Extraordinario|Ordinario)"
+      weight: 8
+    - regex: "SUMARIO"
+      weight: 7
+    - regex: "PRESIDENCIA DE LA REPÚBLICA"
+      weight: 6
+  decompose: true
+  extract_individual_norms: true
+  metadata:
+    - gaceta_number
+    - gaceta_type
+    - publication_date
+    - year_roman
+    - month_roman
+
+# Patrones MNP (Manuales de Normas y Procedimientos)
+mnp_patterns:
+  # Patrón estándar: XX-XX-X-XX-X
+  # Ej: IN-PA-P-13-0
+  standard:
+    regex: "^[A-Z]{2}-[A-Z]{2}-[A-Z]-[0-9]{2}-[0-9]$"
+    description: "Código de 5 segmentos"
+    segments:
+      - position: 1
+        length: 2
+        type: "letters"
+        description: "Área o dirección"
+      - position: 2
+        length: 2
+        type: "letters"
+        description: "Sub-área o proceso"
+      - position: 3
+        length: 1
+        type: "letter"
+        description: "Tipo de documento (P=Procedimiento, N=Norma)"
+      - position: 4
+        length: 2
+        type: "numbers"
+        description: "Número correlativo"
+      - position: 5
+        length: 1
+        type: "number"
+        description: "Versión o revisión"
+  
+  # Patrón extendido: INSTITUCIÓN-XXX-AAAA
+  extended:
+    regex: "^[A-Z]+-[0-9]+-[0-9]{4}$"
+    description: "Código de institución con año"
+    examples:
+      - "IPSFA-001-2024"
+      - "BDV-015-2023"
+      - "FANB-003-2024"
+
+# Configuración de detección
+detection:
+  sample_size: 5000
+  min_confidence: 0.6
+  use_multiple_patterns: true
+  pattern_weights:
+    exact_match: 10
+    partial_match: 5
+    keyword_match: 2
+  
+# Relaciones jerárquicas
+relationships:
+  parent_child:
+    - parent: CONSTITUCION
+      children: [LEY_ORGANICA, LEY_ORDINARIA]
+    - parent: LEY_ORGANICA
+      children: [REGLAMENTO, DECRETO]
+    - parent: LEY_ORDINARIA
+      children: [REGLAMENTO, DECRETO]
+    - parent: REGLAMENTO
+      children: [MANUAL, INSTRUCTIVO, CIRCULAR]
+    - parent: MANUAL
+      children: [GUIA, PROTOCOLO]
+  
+  citation:
+    - type: "DERoga"
+      description: "El documento actual deroga a otro"
+    - type: "MODIFICA"
+      description: "El documento actual modifica a otro"
+    - type: "REGLAMENTA"
+      description: "El documento actual reglamenta una ley"
+    - type: "CITA"
+      description: "Referencia general a otro documento"
+
+# Estados de vigencia
+vigencia:
+  states:
+    - VIGENTE
+    - DEROGADA
+    - REFORMADA
+    - EXPIRADA
+    - SUSPENDIDA
+  
+# Metadatos extraídos por nivel
+metadata_extraction:
+  level_1:
+    - fecha_promulgacion
+    - fecha_efectiva
+    - numero_reformas
+  
+  level_2:
+    - fecha_emision
+    - fecha_publicacion_gaceta
+    - gaceta_numero
+    - ente_emisor
+    - numero_ley
+  
+  level_3:
+    - fecha_emision
+    - fecha_publicacion_gaceta
+    - gaceta_numero
+    - asamblea_nacional_periodo
+  
+  level_4:
+    - fecha_emision
+    - fecha_publicacion
+    - ente_emisor
+    - numero_resolucion
+    - ley_reglamentada
+  
+  level_5:
+    - codigo_mnp
+    - version
+    - fecha_aprobacion
+    - area_responsable
+    - fecha_actualizacion
+  
+  level_6:
+    - fecha_emision
+    - numero_expediente
+    - partes
+    - juzgado_sala

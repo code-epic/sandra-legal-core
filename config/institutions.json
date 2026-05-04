@@ -1,0 +1,142 @@
+{
+  "institutions": [
+    {
+      "id": "IPSFA",
+      "name": "Instituto de Previsión Social de la Fuerza Armada",
+      "short_name": "IPSFA",
+      "sector": "Militar",
+      "ambito": "Nacional",
+      "parent_institution": "MPPD",
+      "document_types": ["CIRCULAR", "MANUAL", "INSTRUCTIVO", "RESOLUCION"],
+      "mnp_pattern": "IPSFA-XXX-AAAA",
+      "active": true
+    },
+    {
+      "id": "BDV",
+      "name": "Banco de Venezuela",
+      "short_name": "BDV",
+      "sector": "Bancario",
+      "ambito": "Nacional",
+      "parent_institution": null,
+      "document_types": ["CIRCULAR", "MANUAL", "INSTRUCTIVO", "NORMATIVA"],
+      "mnp_pattern": "BDV-XXX-AAAA",
+      "active": true
+    },
+    {
+      "id": "SENIAT",
+      "name": "Servicio Nacional Integrado de Administración Aduanera y Tributaria",
+      "short_name": "SENIAT",
+      "sector": "Tributario",
+      "ambito": "Nacional",
+      "parent_institution": null,
+      "document_types": ["PROVIDENCIA", "RESOLUCION", "INSTRUCTIVO", "CIRCULAR"],
+      "mnp_pattern": null,
+      "active": true
+    },
+    {
+      "id": "FANB",
+      "name": "Fuerza Armada Nacional Bolivariana",
+      "short_name": "FANB",
+      "sector": "Militar",
+      "ambito": "Nacional",
+      "parent_institution": "MPPD",
+      "document_types": ["ORDEN", "INSTRUCTIVO", "CIRCULAR", "MANUAL"],
+      "mnp_pattern": "FANB-XXX-AAAA",
+      "active": true
+    },
+    {
+      "id": "MPPD",
+      "name": "Ministerio del Poder Popular para la Defensa",
+      "short_name": "MPPD",
+      "sector": "Gubernamental",
+      "ambito": "Nacional",
+      "parent_institution": null,
+      "document_types": ["RESOLUCION", "PROVIDENCIA", "CIRCULAR", "MANUAL"],
+      "mnp_pattern": "MPPD-XXX-AAAA",
+      "active": true
+    },
+    {
+      "id": "TSJ",
+      "name": "Tribunal Supremo de Justicia",
+      "short_name": "TSJ",
+      "sector": "Judicial",
+      "ambito": "Nacional",
+      "parent_institution": null,
+      "document_types": ["SENTENCIA", "RESOLUCION", "AUTORIZACION"],
+      "mnp_pattern": null,
+      "active": true
+    },
+    {
+      "id": "AN",
+      "name": "Asamblea Nacional",
+      "short_name": "AN",
+      "sector": "Legislativo",
+      "ambito": "Nacional",
+      "parent_institution": null,
+      "document_types": ["LEY", "ACUERDO", "RESOLUCION"],
+      "mnp_pattern": null,
+      "active": true
+    },
+    {
+      "id": "CGR",
+      "name": "Contraloría General de la República",
+      "short_name": "CGR",
+      "sector": "Control",
+      "ambito": "Nacional",
+      "parent_institution": null,
+      "document_types": ["PROVIDENCIA", "CIRCULAR", "INSTRUCTIVO"],
+      "mnp_pattern": null,
+      "active": true
+    },
+    {
+      "id": "MP",
+      "name": "Ministerio Público",
+      "short_name": "MP",
+      "sector": "Judicial",
+      "ambito": "Nacional",
+      "parent_institution": null,
+      "document_types": ["CIRCULAR", "INSTRUCTIVO", "RESOLUCION"],
+      "mnp_pattern": null,
+      "active": true
+    },
+    {
+      "id": "BANFANB",
+      "name": "Banco de la Fuerza Armada Nacional Bolivariana",
+      "short_name": "BANFANB",
+      "sector": "Bancario",
+      "ambito": "Nacional",
+      "parent_institution": "FANB",
+      "document_types": ["CIRCULAR", "MANUAL", "INSTRUCTIVO"],
+      "mnp_pattern": "BANFANB-XXX-AAAA",
+      "active": true
+    },
+    {
+      "id": "SAIME",
+      "name": "Servicio Administrativo de Identificación, Migración y Extranjería",
+      "short_name": "SAIME",
+      "sector": "Civil",
+      "ambito": "Nacional",
+      "parent_institution": null,
+      "document_types": ["PROVIDENCIA", "CIRCULAR", "INSTRUCTIVO"],
+      "mnp_pattern": null,
+      "active": true
+    },
+    {
+      "id": "IVSS",
+      "name": "Instituto Venezolano de los Seguros Sociales",
+      "short_name": "IVSS",
+      "sector": "Seguridad Social",
+      "ambito": "Nacional",
+      "parent_institution": null,
+      "document_types": ["CIRCULAR", "PROVIDENCIA", "RESOLUCION"],
+      "mnp_pattern": null,
+      "active": true
+    }
+  ],
+  "metadata": {
+    "version": "1.0",
+    "last_updated": "2024-05-02",
+    "country": "Venezuela",
+    "legal_system": "Kelsen"
+  }
+}
