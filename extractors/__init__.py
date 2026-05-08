@@ -11,12 +11,12 @@ from .gaceta_extractor import GacetaExtractor
 from .sentencia_extractor import SentenciaExtractor
 
 __all__ = [
-    'BaseExtractor',
-    'ExtractionResult',
-    'LeyExtractor',
-    'DecretoExtractor',
-    'CircularExtractor',
-    'ManualExtractor',
-    'GacetaExtractor',
-    'SentenciaExtractor',
+    "BaseExtractor",
+    "ExtractionResult",
+    "LeyExtractor",
+    "DecretoExtractor",
+    "CircularExtractor",
+    "ManualExtractor",
+    "GacetaExtractor",
+    "SentenciaExtractor",
 ]

@@ -9,21 +9,22 @@ from ui import UI
 # Desactiva el paralelismo para evitar el aviso de "forking"
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
+
 class Searcher:
     """
-    Clase que encapsula la lógica para realizar búsquedas híbridas en una 
+    Clase que encapsula la lógica para realizar búsquedas híbridas en una
     base de datos de documentos legales y generar una respuesta usando un
     modelo de IA (Gemini).
     """
 
     # Expresiones regulares para identificar metadatos en la consulta del usuario
-    _RE_ART = re.compile(r'Art[ií]culo\s+(\d+|único)', re.IGNORECASE)
-    _RE_CAP = re.compile(r'cap[ií]tulo\s+([ivxlcdm]+|[0-9]+|\w+)', re.IGNORECASE)
+    _RE_ART = re.compile(r"Art[ií]culo\s+(\d+|único)", re.IGNORECASE)
+    _RE_CAP = re.compile(r"cap[ií]tulo\s+([ivxlcdm]+|[0-9]+|\w+)", re.IGNORECASE)
 
     def __init__(self, db_config: dict, ui: UI):
         """
         Inicializa la clase con la configuración de la base de datos y el modelo de embedding.
-        
+
         Args:
             db_config (dict): Un diccionario con los parámetros de conexión a la base de datos.
             model_name (str): Nombre del modelo de Sentence-Transformer.
@@ -44,8 +45,6 @@ class Searcher:
             self.ui.print_error(f"Error al conectar a la base de datos: {e}")
             return None
 
-   
-
     def _parse_query_for_metadata(self, query_text: str):
         """
         Analiza la consulta para extraer metadatos como artículos y capítulos.
@@ -53,52 +52,56 @@ class Searcher:
         """
         where_clauses = []
         params = []
-        
+
         article_match = self._RE_ART.search(query_text)
         capitulo_match = self._RE_CAP.search(query_text)
 
         if capitulo_match:
             capitulo_number = capitulo_match.group(1).strip()
             where_clauses.append("section_title LIKE %s")
-            params.append(f'%{capitulo_number}%')
-            self.ui.print_info(f"  - Consulta detectada: Búsqueda específica del Capítulo {capitulo_number}")
+            params.append(f"%{capitulo_number}%")
+            self.ui.print_info(
+                f"  - Consulta detectada: Búsqueda específica del Capítulo {capitulo_number}"
+            )
 
         if article_match:
             article_number = article_match.group(1).strip()
             where_clauses.append("article_title LIKE %s")
-            params.append(f'%{article_number}%')
-            self.ui.print_info(f"  - Consulta detectada: Búsqueda específica del Artículo {article_number}")
-            
+            params.append(f"%{article_number}%")
+            self.ui.print_info(
+                f"  - Consulta detectada: Búsqueda específica del Artículo {article_number}"
+            )
+
         return where_clauses, params
 
     def search(self, query_text: str, num_results: int = 10):
         """
         Busca los fragmentos de documento más relevantes y genera una respuesta.
-        
+
         Args:
             query_text (str): La consulta del usuario.
             num_results (int): El número de resultados a retornar.
         """
-        
+
         self.ui.start_task("Realizando Búsqueda")
         self.conn = self._get_db_connection()
         self.ui.print_success(" Hecho.")
         if not self.conn:
             return
-            
+
         try:
             cur = self.conn.cursor()
-            
+
             # Genera el vector y parsea la consulta
             self.ui.print_progress("Generando vector de la consulta...")
             query_vector = generate_vector(query_text, self.ui)
             if not query_vector:
                 print("No se pudo generar el vector de la consulta.")
                 return
-            
+
             where_clauses, params = self._parse_query_for_metadata(query_text)
 
-           # Construir la consulta SQL con la lógica optimizada
+            # Construir la consulta SQL con la lógica optimizada
             sql = """
             WITH candidatos AS (
                 SELECT
@@ -114,10 +117,10 @@ class Searcher:
                 FROM
                     public.repositorio_chunks
                 """
-            
+
             if where_clauses:
                 sql += " WHERE " + " AND ".join(where_clauses)
-            
+
             sql += """
                 ORDER BY
                     distance
@@ -150,12 +153,11 @@ class Searcher:
             ORDER BY
                 rc.document_id, rc.chunk_number;
             """
-            
+
             # Prepara los parámetros para la ejecución de la consulta
             sql_params = [json.dumps(query_vector)]
             sql_params.extend(params)  # Añade los parámetros del WHERE
             sql_params.append(num_results)
-
 
             # debug_sql = cur.mogrify(sql, tuple(sql_params)).decode('utf-8')
 
@@ -168,7 +170,7 @@ class Searcher:
             if not results:
                 self.ui.print_warning("No se encontraron resultados para la consulta.")
                 return
-            
+
             self.ui.print_info("\n--- Resultados de la búsqueda (fragmentos más relevantes) ---")
             context_str = self._format_results(results)
             self.ui.print_info("Llamando al modelo de IA (Gemini)...")
@@ -187,8 +189,18 @@ class Searcher:
         context_lines = []
         for i, row in enumerate(results):
             header_parts = []
-            document_id, file_name, chunk_text, chunk_number, article_title, section_title, page_number, category_title, distance = row
-            
+            (
+                document_id,
+                file_name,
+                chunk_text,
+                chunk_number,
+                article_title,
+                section_title,
+                page_number,
+                category_title,
+                distance,
+            ) = row
+
             self.ui.print_info(f"--- Resultado {i+1} ---")
             header_parts.append(f"Archivo: {file_name}")
 
@@ -204,7 +216,7 @@ class Searcher:
             self.ui.print_info(f"  Contenido: '{chunk_text.strip()}'\n")
             header = " | ".join(header_parts)
             context_lines.append(f"[{header}]\n{chunk_text.strip()}")
-            
+
         return "\n\n".join(context_lines)
 
     def _call_gemini(self, query_text, context_str):
@@ -222,7 +234,7 @@ class Searcher:
         CONSULTA DEL USUARIO:
         {query_text}
         RESPUESTA:"""
-        
+
         genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
         model = genai.GenerativeModel("gemini-1.5-flash")
 
@@ -230,12 +242,10 @@ class Searcher:
             response = model.generate_content(
                 prompt,
                 generation_config=genai.types.GenerationConfig(
-                    temperature=0.2,
-                    max_output_tokens=300
-                )
+                    temperature=0.2, max_output_tokens=300
+                ),
             )
             self.ui.print_success("\n--- Respuesta de Gemini ---")
             self.ui.print_success(response.text)
         except Exception as e:
             self.ui.print_error(f"Error al llamar a Gemini -> {e}")
-

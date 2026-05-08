@@ -8,11 +8,11 @@ from .metadata_schema import MetadataSchema, DocumentMetadata
 from .utils import generate_vector, calculate_md5, chunk_text
 
 __all__ = [
-    'KelsenClassifier',
-    'ClassificationResult',
-    'MetadataSchema',
-    'DocumentMetadata',
-    'generate_vector',
-    'calculate_md5',
-    'chunk_text',
+    "KelsenClassifier",
+    "ClassificationResult",
+    "MetadataSchema",
+    "DocumentMetadata",
+    "generate_vector",
+    "calculate_md5",
+    "chunk_text",
 ]

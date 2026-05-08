@@ -1,6 +1,7 @@
 """
 CLI Main - Punto de entrada de la interfaz de línea de comandos
 """
+
 from __future__ import annotations
 
 import sys
@@ -8,11 +9,11 @@ import logging
 import os
 import warnings
 
-warnings.filterwarnings('ignore')
+warnings.filterwarnings("ignore")
 
 # --info como env var ANTES de cualquier import (se activa al detectar en argv)
-if '--info' in sys.argv:
-    os.environ['SLC_VERBOSE'] = '1'
+if "--info" in sys.argv:
+    os.environ["SLC_VERBOSE"] = "1"
 
 import click
 from rich.console import Console
@@ -29,7 +30,7 @@ VERSION = "0.2.0"
 
 @click.group()
 @click.version_option(version=VERSION, prog_name="sandralc")
-@click.option('--info', is_flag=True, help='Mostrar logs INFO de carga y sistema')
+@click.option("--info", is_flag=True, help="Mostrar logs INFO de carga y sistema")
 @click.pass_context
 def cli(ctx, info: bool):
     """
@@ -51,19 +52,19 @@ def cli(ctx, info: bool):
 
     if info:
         logging.getLogger().setLevel(logging.INFO)
-        logging.getLogger('sentence_transformers').setLevel(logging.INFO)
-        logging.getLogger('core.utils').setLevel(logging.INFO)
+        logging.getLogger("sentence_transformers").setLevel(logging.INFO)
+        logging.getLogger("core.utils").setLevel(logging.INFO)
 
 
 # Register commands
 cli.add_command(search_documents)
-cli.add_command(index_directory, name='index')
-cli.add_command(show_inventory, name='inventory')
-cli.add_command(delete_document, name='delete')
-cli.add_command(show_version_history, name='versions')
-cli.add_command(compare_versions, name='compare')
-cli.add_command(show_statistics, name='stats')
+cli.add_command(index_directory, name="index")
+cli.add_command(show_inventory, name="inventory")
+cli.add_command(delete_document, name="delete")
+cli.add_command(show_version_history, name="versions")
+cli.add_command(compare_versions, name="compare")
+cli.add_command(show_statistics, name="stats")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     cli()

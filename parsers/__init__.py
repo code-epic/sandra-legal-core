@@ -11,12 +11,12 @@ from .image_parser import ImageParser
 from .parser_factory import ParserFactory
 
 __all__ = [
-    'BaseParser',
-    'ParseResult', 
-    'PDFParser',
-    'DOCXParser',
-    'TextParser',
-    'CSVParser',
-    'ImageParser',
-    'ParserFactory',
+    "BaseParser",
+    "ParseResult",
+    "PDFParser",
+    "DOCXParser",
+    "TextParser",
+    "CSVParser",
+    "ImageParser",
+    "ParserFactory",
 ]

@@ -4,10 +4,12 @@ sandralc - Sistema de Gestión Documental Legal Jerárquica
 
 Punto de entrada principal para el CLI.
 """
+
 from __future__ import annotations
 
 import warnings
-warnings.filterwarnings('ignore')
+
+warnings.filterwarnings("ignore")
 
 import sys
 from pathlib import Path
@@ -18,5 +20,5 @@ sys.path.insert(0, str(project_root))
 
 from cli.main import cli
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     cli()

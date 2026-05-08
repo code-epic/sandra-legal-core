@@ -2,13 +2,12 @@
 File Inventory - Control de archivos indexados con deduplicación por MD5
 Almacenado como colección separada en ChromaDB.
 """
+
 from __future__ import annotations
 
-import json
-import os
 import threading
 from pathlib import Path
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Optional
 from datetime import datetime
 
 import chromadb
@@ -170,18 +169,20 @@ class FileInventory:
             results = self.collection.get(include=["metadatas"])
             if results and results["metadatas"]:
                 for meta in results["metadatas"]:
-                    entries.append({
-                        "md5": meta.get("md5", ""),
-                        "file_name": meta.get("file_name", ""),
-                        "abs_path": meta.get("abs_path", ""),
-                        "file_size": meta.get("file_size", 0),
-                        "document_id": meta.get("document_id", ""),
-                        "chunks_count": meta.get("chunks_count", 0),
-                        "kelsen_level": meta.get("kelsen_level", 0),
-                        "document_type": meta.get("document_type", ""),
-                        "indexed_at": meta.get("indexed_at", ""),
-                        "status": meta.get("status", "indexed"),
-                    })
+                    entries.append(
+                        {
+                            "md5": meta.get("md5", ""),
+                            "file_name": meta.get("file_name", ""),
+                            "abs_path": meta.get("abs_path", ""),
+                            "file_size": meta.get("file_size", 0),
+                            "document_id": meta.get("document_id", ""),
+                            "chunks_count": meta.get("chunks_count", 0),
+                            "kelsen_level": meta.get("kelsen_level", 0),
+                            "document_type": meta.get("document_type", ""),
+                            "indexed_at": meta.get("indexed_at", ""),
+                            "status": meta.get("status", "indexed"),
+                        }
+                    )
         except Exception:
             pass
         return entries
