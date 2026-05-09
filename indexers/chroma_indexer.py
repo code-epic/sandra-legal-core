@@ -19,6 +19,7 @@ from core.kelsen_classifier import KelsenClassifier
 from core.file_inventory import FileInventory
 from core.utils import calculate_md5, generate_vector
 from parsers.parser_factory import ParserFactory
+from parsers.chunk_metadata import ChunkMetadataExtractor, SemanticLegalWrapper
 
 
 class ChromaIndexer:
@@ -128,11 +129,22 @@ class ChromaIndexer:
             doc_id = f"{Path(file_path).stem}_{file_md5[:8]}"
             classification = parse_result.metadata.get("classification", {})
 
+            # Extraer jerarquía del documento completo (una sola vez)
+            full_text = parse_result.full_text if hasattr(parse_result, 'full_text') else ""
+            hierarchy = ChunkMetadataExtractor.extract_hierarchy(full_text) if full_text else {}
+
             # Indexar chunks
             indexed_chunks = 0
             for chunk in parse_result.chunks:
+                # Aplicar Semantic Legal Wrapper si el documento tiene estructura jerárquica
+                chunk_text_for_embedding = chunk["text"]
+                if hierarchy and SemanticLegalWrapper.should_apply(chunk["metadata"]):
+                    chunk_text_for_embedding = SemanticLegalWrapper.wrap_chunk(
+                        chunk["text"], chunk["metadata"], hierarchy
+                    )
+
                 # Generar embedding
-                embedding = generate_vector(chunk["text"])
+                embedding = generate_vector(chunk_text_for_embedding)
 
                 if embedding:
                     # Preparar metadatos para ChromaDB
@@ -144,6 +156,8 @@ class ChromaIndexer:
                         "document_type": chunk["metadata"].get("document_type", "unknown"),
                         "article_title": chunk["metadata"].get("article_title", ""),
                         # Campos jerárquicos del parser estructurado
+                        "title_desc": chunk["metadata"].get("title_desc", ""),
+                        "chapter_desc": chunk["metadata"].get("chapter_desc", ""),
                         "category_title": chunk["metadata"].get("category_title", ""),
                         "section_title": chunk["metadata"].get("section_title", ""),
                         "page_number": chunk["metadata"].get("page_number", 0),
@@ -165,6 +179,8 @@ class ChromaIndexer:
                         "mnp_tipo": chunk["metadata"].get("mnp_tipo", ""),
                         "documento_nombre": chunk["metadata"].get("documento_nombre", ""),
                         "documento_ruta": chunk["metadata"].get("documento_ruta", ""),
+                        # Jerarquía del documento
+                        "law_name": hierarchy.get("law_name", ""),
                     }
 
                     # Enriquecer texto del chunk con nombre del documento y ruta para embeddings

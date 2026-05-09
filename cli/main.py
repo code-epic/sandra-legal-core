@@ -22,6 +22,7 @@ from cli.commands.search_cmd import search_documents
 from cli.commands.index_cmd import index_directory, show_inventory, delete_document
 from cli.commands.version_cmd import show_version_history, compare_versions
 from cli.commands.stats_cmd import show_statistics
+from cli.commands.explore_cmd import explore
 
 console = Console()
 
@@ -46,6 +47,7 @@ def cli(ctx, info: bool):
         versions    Ver historial de versiones
         compare     Comparar versiones de documentos
         stats       Estadísticas del sistema
+        explore     Explorador estructurado (docs, articles, tree, dept, evaluate, article, manual)
         serve       Iniciar servidor MCP
     """
     ctx.ensure_object(dict)
@@ -64,6 +66,7 @@ cli.add_command(delete_document, name="delete")
 cli.add_command(show_version_history, name="versions")
 cli.add_command(compare_versions, name="compare")
 cli.add_command(show_statistics, name="stats")
+cli.add_command(explore, name="explore")
 
 
 if __name__ == "__main__":

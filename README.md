@@ -1,6 +1,6 @@
-# Sandra Legal Core (SLC)
+# Sandra Legal Core (SLC) v0.3.0
 
-Sistema de Gestión Documental Legal con IA basado en la **Pirámide de Kelsen** con búsqueda semántica, LLM multi-provider y enrutamiento inteligente de consultas.
+Sistema de Gestión Documental Legal con IA basado en la **Pirámide de Kelsen** con búsqueda semántica, LLM multi-provider, enrutamiento inteligente de consultas y exploración estructurada de documentos.
 
 ## 🏛️ Jerarquía Normativa (Pirámide de Kelsen)
 
@@ -22,8 +22,11 @@ Sistema de Gestión Documental Legal con IA basado en la **Pirámide de Kelsen**
 
 - **📊 Clasificación automática** por nivel Kelsen (6 niveles)
 - **🔍 Búsqueda híbrida**: exacta (por artículo) + semántica (embeddings)
-- **🧠 Enrutamiento inteligente**: detecta automáticamente consultas legales vs organizacionales
+- **🧠 Enrutamiento inteligente**: detecta automáticamente consultas de validación, legales, organizacionales y exploración
 - **🎯 Modificadores de intención**: "no resumas", "cita la fuente", "detallado" — ajustan dinámicamente el prompt del LLM
+- **📖 Parent-Child Retrieval**: expande artículos con contexto de vecinos (±N artículos anteriores y posteriores)
+- **🔗 Resolución de citas Base Legal**: conecta manuales/instructivos con leyes y decretos de nivel superior
+- **🗺️ Explorador estructurado**: 7 modos de navegación (docs, articles, tree, dept, evaluate, article, manual)
 - **📄 Soporte multi-formato**: PDF, DOCX, TXT, MD, CSV, imágenes (OCR)
 - **🏢 Metadatos organizacionales**: extrae unidad administrativa, alcance, destinatarios, base legal de manuales e instructivos
 - **🏛️ Instituciones pre-configuradas**: IPSFA, BDV, SENIAT, FANB, MPPD, TSJ, AN, CGR, MP, BANFANB, SAIME, IVSS
@@ -34,6 +37,7 @@ Sistema de Gestión Documental Legal con IA basado en la **Pirámide de Kelsen**
 - **📡 Servidor MCP**: Expone herramientas de búsqueda para opencode y otros clientes MCP
 - **🎨 Streaming coloreado**: Respuestas LLM con paleta Sandra y parsing incremental de Markdown
 - **⚡ Contexto optimizado**: Límite de 10K chars para evitar truncamiento del LLM
+- **📦 Semantic Legal Wrapper**: Enriquece embeddings con jerarquía completa (Ley → Título → Capítulo → Artículo)
 
 ## 🚀 Instalación
 
@@ -140,6 +144,49 @@ sandralc search "pensión" -q -j
 
 # Texto plano sin marco visual
 sandralc search "pensión" -p
+
+# Expandir artículo con contexto de vecinos (±2 artículos)
+sandralc search "Artículo 8" -e 2
+sandralc search "Artículo 80" -e 3
+
+# Validar procedimiento con resolución de Base Legal
+sandralc search "evalúa cumplimiento del procedimiento" -v
+sandralc search "verifica requisitos de pensión" -v
+```
+
+### Explorador Estructurado
+
+El comando `explore` ofrece 7 modos de navegación jerárquica:
+
+```bash
+# A) Lista documentos indexados con metadata
+sandralc explore docs
+sandralc explore docs -j                    # Salida JSON
+
+# B) Lista artículos de un documento (orden numérico)
+sandralc explore articles
+sandralc explore articles "Ley-Negro"
+sandralc explore articles -j                # Salida JSON
+
+# C) Muestra jerarquía completa (Ley → Título → Capítulo → Artículo)
+sandralc explore tree
+sandralc explore tree "Ley-Negro"
+
+# D) Busca departamento/gerencia con actividades extraídas
+sandralc explore dept "Departamento de Recursos Humanos"
+sandralc explore dept "Gerencia de Planificación" -j
+
+# E) Evalúa procedimiento resolviendo Base Legal
+sandralc explore evaluate "procedimiento de jubilación"
+sandralc explore evaluate "requisitos de pensión" -j
+
+# F) Contexto expandido de artículo (±N vecinos)
+sandralc explore article "8"
+sandralc explore article "80" -w 3          # Ventana de ±3 artículos
+
+# G) Extrae estructura de Manual/Instructivo
+sandralc explore manual
+sandralc explore manual "Manual-Normas" -j
 ```
 
 ### Consultas Organizacionales
@@ -223,7 +270,7 @@ sandra-legal-core/
 │   ├── csv_parser.py
 │   ├── image_parser.py
 │   ├── parser_factory.py
-│   └── chunk_metadata.py     # _ORG_PATTERNS, enriquecimiento de chunks
+│   └── chunk_metadata.py     # Extractor de metadata + SemanticLegalWrapper
 ├── extractors/              # Extractores de metadatos
 │   ├── base_extractor.py
 │   ├── ley_extractor.py
@@ -233,18 +280,22 @@ sandra-legal-core/
 │   ├── gaceta_extractor.py
 │   └── sentencia_extractor.py
 ├── indexers/                # Indexación en ChromaDB
-│   ├── chroma_indexer.py     # Campos org_* para documentos organizacionales
+│   ├── chroma_indexer.py     # Integra SemanticLegalWrapper en embeddings
 │   └── version_store.py
-├── search/                  # Motor de búsqueda
-│   ├── kelsen_searcher.py
-│   └── search_filters.py     # KelsenLevel enum, SearchFilters
+├── search/                  # Motor de búsqueda mejorado
+│   ├── kelsen_searcher.py        # Buscador con filtros Kelsen
+│   ├── search_filters.py         # KelsenLevel enum, SearchFilters
+│   ├── legal_router.py           # Enrutamiento inteligente por intención
+│   ├── parent_child_retriever.py # Expansión de contexto ±N artículos
+│   └── cross_reference_resolver.py # Resolución de citas Base Legal
 ├── cli/                     # Interfaz de línea de comandos
 │   ├── main.py
 │   └── commands/
-│       ├── search_cmd.py     # Enrutamiento, intent modifiers, LLM streaming
+│       ├── search_cmd.py         # Integración LegalRouter + Parent-Child
 │       ├── index_cmd.py
 │       ├── stats_cmd.py
-│       └── version_cmd.py
+│       ├── version_cmd.py
+│       └── explore_cmd.py        # 7 modos de exploración estructurada
 ├── config/                  # Configuración
 │   ├── kelsen_config.yaml
 │   └── institutions.json
@@ -311,9 +362,11 @@ export SLC_PLAIN_OUTPUT=false
 
 ## 📊 Performance
 
-- **Embeddings**: 384 dimensiones (all-MiniLM-L6-v2)
+- **Embeddings**: 384 dimensiones (all-MiniLM-L6-v2) con Semantic Legal Wrapper opcional
 - **Contexto LLM**: Máximo 10,000 chars para evitar truncamiento
 - **Chunks por documento**: Máximo 5 relevantes para mantener contexto manejable
+- **Parent-Child Retrieval**: Ventana configurable ±N artículos (default: 2)
+- **Resolución de citas**: Cache por documento para evitar re-procesamiento
 - **OCR**: Fallback automático cuando texto < 200 caracteres
 - **Batch processing**: Soporte para indexación masiva
 

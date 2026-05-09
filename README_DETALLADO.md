@@ -5,7 +5,9 @@
 [![ChromaDB](https://img.shields.io/badge/ChromaDB-0.5%2B-orange)](https://trychroma.com)
 [![Code Epic](https://img.shields.io/badge/Code%20Epic-Sandra%20Ecosystem-purple)](https://code-epic.com)
 
-> Sistema avanzado de gestión, clasificación y búsqueda de documentos legales basado en la **Pirámide de Kelsen** con enrutamiento inteligente, LLM multi-provider y procesamiento de lenguaje natural.
+> Sistema avanzado de gestión, clasificación y búsqueda de documentos legales basado en la **Pirámide de Kelsen** con enrutamiento inteligente, LLM multi-provider, Parent-Child Retrieval y resolución de citas Base Legal.
+
+**Versión**: 0.3.0
 
 ---
 
@@ -13,19 +15,24 @@
 
 1. [Visión General](#visión-general)
 2. [Arquitectura del Sistema](#arquitectura-del-sistema)
-3. [Enrutamiento Inteligente de Consultas](#enrutamiento-inteligente-de-consultas)
-4. [Sistema de Modificadores de Intención](#sistema-de-modificadores-de-intención)
-5. [Gestión de Contexto LLM](#gestión-de-contexto-llm)
-6. [Búsqueda Organizacional](#búsqueda-organizacional)
-7. [LLM Multi-Provider](#llm-multi-provider)
-8. [Streaming con Paleta Sandra](#streaming-con-paleta-sandra)
-9. [Servidor MCP](#servidor-mcp)
-10. [Instalación](#instalación)
-11. [Configuración](#configuración)
-12. [Uso del CLI](#uso-del-cli)
-13. [Especificaciones Técnicas](#especificaciones-técnicas)
-14. [Testing](#testing)
-15. [Contribuir](#contribuir)
+3. [Semantic Legal Wrapper](#-semantic-legal-wrapper)
+4. [Parent-Child Retrieval](#-parent-child-retrieval-expansión-de-contexto)
+5. [Resolución de Citas Base Legal](#-resolución-de-citas-base-legal)
+6. [LegalRouter - Enrutamiento Inteligente](#-legalrouter---enrutamiento-inteligente-por-intención)
+7. [Document Explorer](#️-document-explorer---7-modos-de-navegación)
+8. [Enrutamiento Inteligente de Consultas](#enrutamiento-inteligente-de-consultas)
+9. [Sistema de Modificadores de Intención](#sistema-de-modificadores-de-intención)
+10. [Gestión de Contexto LLM](#gestión-de-contexto-llm)
+11. [Búsqueda Organizacional](#-búsqueda-organizacional)
+12. [LLM Multi-Provider](#llm-multi-provider)
+13. [Streaming con Paleta Sandra](#streaming-con-paleta-sandra)
+14. [Servidor MCP](#servidor-mcp)
+15. [Instalación](#instalación)
+16. [Configuración](#configuración)
+17. [Uso del CLI](#uso-del-cli)
+18. [Especificaciones Técnicas](#especificaciones-técnicas)
+19. [Testing](#testing)
+20. [Contribuir](#contribuir)
 
 ---
 
@@ -71,12 +78,14 @@ flowchart TB
         B2[OCR Engine]
         B3[Text Chunker]
         B4[ChunkMetadataExtractor]
+        B5[SemanticLegalWrapper]
     end
 
     subgraph Classification["🎯 Capa de Clasificación"]
         C1[KelsenClassifier]
         C2[MetadataExtractor]
         C3[OrgFieldExtractor]
+        C4[HierarchyExtractor]
     end
 
     subgraph Storage["💾 Capa de Almacenamiento"]
@@ -86,37 +95,44 @@ flowchart TB
     end
 
     subgraph Search["🔍 Capa de Búsqueda"]
-        E1[QueryRouter]
+        E1[LegalRouter]
         E2[LegalPipeline]
         E3[OrgPipeline]
-        E4[IntentDetector]
-        E5[PromptBuilder]
+        E4[ParentChildRetriever]
+        E5[CrossReferenceResolver]
+        E6[CitationParser]
+        E7[PromptBuilder]
     end
 
     subgraph Output["📤 Capa de Presentación"]
         F1[CLI con LLM Streaming]
-        F2[MCP Server]
-        F3[JSON/Context Output]
+        F2[Explore Command (7 modos)]
+        F3[MCP Server]
+        F4[JSON/Context Output]
     end
 
     A1 & A2 & A3 & A4 --> B1
     B1 --> B2
     B2 --> B3
     B3 --> B4
-    B4 --> C1
+    B4 --> B5
+    B5 --> C1
     C1 --> C2
     C2 --> C3
-    C3 --> D1
-    C3 --> D2
+    C3 --> C4
+    C4 --> D1
+    C4 --> D2
     D1 --> E1
     E1 --> E2
     E1 --> E3
-    E4 --> E5
-    E2 --> E5
+    E2 --> E4
     E3 --> E5
-    E5 --> F1
-    E5 --> F2
-    E5 --> F3
+    E6 --> E5
+    E4 & E5 --> E7
+    E7 --> F1
+    E7 --> F2
+    E7 --> F3
+    E7 --> F4
 ```
 
 ### Componentes Clave
@@ -124,13 +140,18 @@ flowchart TB
 | Componente | Archivo | Responsabilidad |
 |------------|---------|-----------------|
 | KelsenClassifier | `core/kelsen_classifier.py` | Clasificación en 6 niveles con patrones regex |
-| ChunkMetadataExtractor | `parsers/chunk_metadata.py` | Extrae artículos, secciones, campos `org_*` |
-| ChromaIndexer | `indexers/chroma_indexer.py` | Indexación con deduplicación MD5 |
-| QueryRouter | `cli/commands/search_cmd.py:_detect_query_mode()` | Legal vs organizacional |
+| ChunkMetadataExtractor | `parsers/chunk_metadata.py` | Extrae artículos, secciones, campos `org_*`, jerarquía |
+| SemanticLegalWrapper | `parsers/chunk_metadata.py` | Envuelve chunks con contexto jerárquico |
+| ChromaIndexer | `indexers/chroma_indexer.py` | Indexación con deduplicación MD5 + Semantic Wrapper |
+| LegalRouter | `search/legal_router.py` | Detección de intención (5 tipos) y routing |
+| ParentChildRetriever | `search/parent_child_retriever.py` | Expansión de artículo ±N vecinos |
+| CrossReferenceResolver | `search/cross_reference_resolver.py` | Resolución de citas Base Legal |
+| QueryRouter | `cli/commands/search_cmd.py:_detect_query_mode()` | Legal vs organizacional (legacy) |
 | IntentDetector | `cli/commands/search_cmd.py:_detect_intent_modifiers()` | Detecta "no resumas", "cita la fuente" |
-| PromptBuilder | `cli/commands/search_cmd.py:_build_llm_prompt()` | Construye prompts con modificadores |
+| PromptBuilder | `search/legal_router.py:build_prompt()` | Construye prompts por intención |
 | ContextCapper | `cli/commands/search_cmd.py:_format_org_context()` | Límite 10K chars |
 | LLMStream | `cli/commands/search_cmd.py:_LLMRender` | Streaming con paleta Sandra |
+| ExploreCmd | `cli/commands/explore_cmd.py` | 7 modos de exploración estructurada |
 | MCPServer | `mcp_server.py` | Herramientas MCP para opencode |
 
 ---
@@ -276,6 +297,175 @@ def _group_by_document(results, collection, n_results=10,
             relevant = all_chunks[:max_chunks_per_doc]
         else:
             relevant = relevant[:max_chunks_per_doc]
+```
+
+---
+
+## 🔗 Parent-Child Retrieval (Expansión de Contexto)
+
+### Concepto
+
+Cuando se busca un artículo específico, el sistema puede expandir la respuesta incluyendo los artículos vecinos (anteriores y posteriores) para proporcionar contexto completo.
+
+### Implementación: `ParentChildRetriever`
+
+```python
+class ParentChildRetriever:
+    """Recupera contexto vecino de artículos (ventana deslizante)."""
+
+    def __init__(self, collection, window_size: int = 2):
+        # Ej: Art. 8 → trae Art. 6, 7, 9, 10 (window_size=2)
+```
+
+### Cómo Funciona
+
+1. **Detección del artículo objetivo**: Extrae número de artículo del resultado de búsqueda
+2. **Normalización**: Convierte "8º", "8°", "8ª" a entero (8) usando `normalize_article_number()`
+3. **Búsqueda de vecinos**: Recorre todos los chunks del mismo documento
+4. **Filtrado por distancia**: Selecciona artículos dentro de ±N posiciones
+5. **Ordenamiento**: Antes (descendente) → Objetivo → Después (ascendente)
+
+### Uso
+
+```bash
+# Expandir artículo 8 con ±2 vecinos
+sandralc search "Artículo 8" -e 2
+
+# Expandir artículo 80 con ±3 vecinos
+sandralc search "Artículo 80" -e 3
+
+# Explorador estructurado
+sandralc explore article "8" -w 2
+```
+
+---
+
+## ⚖️ Resolución de Citas Base Legal
+
+### Concepto
+
+Los manuales, instructivos y lineamientos contienen referencias a leyes y decretos de nivel superior (Base Legal). El sistema parsea estas citas y las resuelve buscando los chunks correspondientes en ChromaDB.
+
+### Componentes
+
+**`CitationParser`**: Extrae citas de texto
+- Patrones para "Artículo X de la Ley Y"
+- Detección de Gaceta Oficial N°
+- Resolución de abreviaciones (LOAFSP, LOTTT, CRBV, etc.)
+
+**`CrossReferenceResolver`**: Resuelve citas contra ChromaDB
+- Búsqueda semántica por nombre de ley
+- Filtrado por número de artículo
+- Cache por documento para evitar re-procesamiento
+
+### Leyes Conocidas
+
+```python
+_KNOWN_LAWS = [
+    "Ley Orgánica de la Administración Financiera del Sector Público",
+    "Ley Orgánica de la Administración Pública",
+    "Ley Orgánica del Trabajo, los Trabajadores y las Trabajadoras",
+    "Ley del Estatuto de la Función Pública",
+    "Constitución de la República Bolivariana de Venezuela",
+    # ... más leyes
+]
+```
+
+### Uso
+
+```bash
+# Evaluar procedimiento con resolución automática
+sandralc search "evalúa cumplimiento" -v
+
+# Explorador
+sandralc explore evaluate "procedimiento de jubilación"
+```
+
+---
+
+## 🧭 LegalRouter - Enrutamiento Inteligente por Intención
+
+### Tipos de Intención (`SearchIntent`)
+
+| Intención | Detección | Estrategia |
+|-----------|-----------|------------|
+| `VALIDATION` | "evalúa", "cumple", "verifica", "conflicto", "requisito" | Multi-capa con resolución de citas |
+| `PURE_LEGAL` | Default, búsqueda genérica | Semántica directa + contexto |
+| `LISTING` | "lista", "todos los artículos", "índice" | Extracción estructurada |
+| `ORGANIZATIONAL` | ≥2 keywords org | Búsqueda por metadata |
+| `EXPLORATION` | "explora", "muéstrame artículos" | Navegación jerárquica |
+
+### Prompts Adaptativos
+
+Cada intención genera un prompt específico para el LLM:
+
+- **VALIDATION**: "Evalúa si el procedimiento CUMPLE con la normativa..."
+- **LISTING**: "Presenta la estructura del documento de forma organizada..."
+- **ORGANIZATIONAL**: "Analiza los documentos organizacionales..."
+- **EXPLORATION**: "Ayuda al usuario a explorar la estructura..."
+- **PURE_LEGAL**: "Responde basándote ÚNICAMENTE en el contexto legal..."
+
+---
+
+## 🗺️ Document Explorer - 7 Modos de Navegación
+
+### Comandos
+
+| Comando | Descripción | Ejemplo |
+|---------|-------------|---------|
+| `explore docs` | Lista documentos indexados | `sandralc explore docs -j` |
+| `explore articles` | Artículos ordenados numéricamente | `sandralc explore articles "Ley"` |
+| `explore tree` | Jerarquía Ley→Título→Capítulo→Artículo | `sandralc explore tree` |
+| `explore dept` | Búsqueda departamental + actividades | `sandralc explore dept "RRHH"` |
+| `explore evaluate` | Evaluación con Base Legal resuelta | `sandralc explore evaluate "pensión"` |
+| `explore article` | Contexto expandido ±N vecinos | `sandralc explore article "8" -w 2` |
+| `explore manual` | Estructura de Manual/Instructivo | `sandralc explore manual "Normas"` |
+
+### Extracción de Actividades
+
+El comando `explore dept` extrae automáticamente actividades/funciones de los textos usando patrones verbales:
+
+```python
+verb_patterns = [
+    r"(?:debe|deberá|tiene\s+que|es\s+responsable\s+de)\s+([^\n\.]{10,100})",
+    r"(?:realizar|ejecutar|administrar|gestionar|controlar|supervisar)\s+([^\n\.]{10,100})",
+]
+```
+
+---
+
+## 📦 Semantic Legal Wrapper
+
+### Concepto
+
+Enriquece el texto de los chunks antes de generar embeddings, agregando contexto jerárquico completo:
+
+```
+LEY: Ley Orgánica de Seguridad Social | Título I: Disposiciones Fundamentales |
+Capítulo I: Disposiciones Generales | NIVEL KELSEN: 2 - Ley Orgánica |
+ARTÍCULO: 8º | TIPO: Ley Orgánica
+
+CONTENIDO: Son familiares inmediatos calificados del personal militar...
+```
+
+### Aplicación Condicional
+
+Solo se aplica si el documento tiene estructura jerárquica detectada:
+- Tiene `title_desc` o `chapter_title`
+- Tiene `article_title` o `mnp_tipo`
+
+### Integración en Indexación
+
+```python
+# chroma_indexer.py
+hierarchy = ChunkMetadataExtractor.extract_hierarchy(full_text)
+
+if SemanticLegalWrapper.should_apply(chunk["metadata"]):
+    chunk_text_for_embedding = SemanticLegalWrapper.wrap_chunk(
+        chunk["text"], chunk["metadata"], hierarchy
+    )
+
+embedding = generate_vector(chunk_text_for_embedding)
 ```
 
 ---
@@ -716,30 +906,38 @@ def test_multiples_modificadores(self):
 sandralc/
 ├── cli/
 │   └── commands/
-│       └── search_cmd.py          # Enrutamiento, intents, LLM streaming (1421 líneas)
+│       ├── search_cmd.py          # Enrutamiento, intents, LLM streaming + expand/validate
+│       ├── explore_cmd.py         # 7 modos de exploración estructurada (~650 líneas)
+│       ├── index_cmd.py
+│       ├── stats_cmd.py
+│       └── version_cmd.py
 ├── core/
 │   ├── kelsen_classifier.py       # Clasificación 6 niveles (444 líneas)
 │   ├── metadata_schema.py         # Esquema de metadatos + ParteOrganizacional (380 líneas)
 │   ├── file_inventory.py          # Inventario de archivos (deduplicación MD5)
 │   └── utils.py                   # Utilidades (MD5, embeddings)
 ├── parsers/
-│   ├── chunk_metadata.py          # _ORG_PATTERNS, enriquecimiento de chunks (260 líneas)
+│   ├── chunk_metadata.py          # Extractor metadata + SemanticLegalWrapper (~580 líneas)
 │   ├── parser_factory.py          # Factory de parsers multi-formato
 │   └── [pdf, docx, text, csv, image]_parser.py
 ├── extractors/
 │   └── [ley, decreto, circular, manual, gaceta, sentencia]_extractor.py
 ├── indexers/
-│   └── chroma_indexer.py          # Indexación con campos org_* (276 líneas)
+│   └── chroma_indexer.py          # Indexación con SemanticLegalWrapper integrado
 ├── search/
-│   └── search_filters.py          # KelsenLevel enum, SearchFilters (146 líneas)
+│   ├── kelsen_searcher.py         # Buscador con filtros Kelsen
+│   ├── search_filters.py          # KelsenLevel enum, SearchFilters
+│   ├── legal_router.py            # Enrutamiento inteligente por intención (~250 líneas)
+│   ├── parent_child_retriever.py  # Expansión de contexto ±N artículos (~160 líneas)
+│   └── cross_reference_resolver.py # Resolución de citas Base Legal (~280 líneas)
 ├── tests/
 │   └── test_search.py             # 56 tests unitarios
 ├── config/
 │   ├── kelsen_config.yaml         # Configuración de niveles Kelsen
 │   └── institutions.json          # Catálogo de instituciones
 ├── mcp_server.py                  # Servidor MCP (359 líneas)
-├── searcher_chroma.py             # Buscador híbrido legacy (428 líneas)
 ├── pyproject.toml                 # Configuración del proyecto
+├── sandralc.spec                  # Configuración PyInstaller (con nuevos módulos)
 ├── .gitignore                     # Excluye .venv, documents, temp, etc.
 └── README.md / README_DETALLADO.md
 ```
@@ -814,6 +1012,20 @@ pytest tests/test_search.py -v
 2. Agregar campo a `ParteOrganizacional` en `core/metadata_schema.py`
 3. Agregar campo a `_ORG_FIELDS` en `cli/commands/search_cmd.py`
 4. Actualizar `_format_org_context()` para mostrar el nuevo campo
+
+### Agregar Nuevos Modos de Exploración
+
+1. Crear función `_explore_<modo>()` en `cli/commands/explore_cmd.py`
+2. Agregar sub-comando con `@explore.command(name="<modo>")`
+3. Registrar en `cli/main.py` (automático al importar explore)
+4. Actualizar documentación en README
+
+### Agregar Nuevas Intenciones al LegalRouter
+
+1. Agregar valor a `SearchIntent` enum en `search/legal_router.py`
+2. Agregar patrones de detección en `detect_intent()`
+3. Implementar `_build_<intention>_prompt()`
+4. Agregar lógica en `build_prompt()`
 
 ---
 

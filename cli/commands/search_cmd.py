@@ -33,6 +33,10 @@ from chromadb.config import Settings
 
 from core.utils import generate_vector
 
+from search.legal_router import LegalRouter, SearchIntent
+from search.parent_child_retriever import ParentChildRetriever
+from search.cross_reference_resolver import CrossReferenceResolver
+
 # Cargar variables de entorno desde .env
 try:
     from dotenv import load_dotenv
@@ -929,26 +933,58 @@ def _build_where_filter(
     return None
 
 
+def _get_article_variants(article_number: str) -> List[str]:
+    """
+    Genera todas las variantes posibles de un número de artículo.
+    Ej: "8" → ["8", "8º", "8°", "8ª", "8 ", " 8"]
+    """
+    from parsers.chunk_metadata import normalize_article_number
+
+    variants = set()
+
+    # Número limpio
+    normalized = normalize_article_number(article_number)
+    if normalized > 0:
+        base = str(normalized)
+        variants.add(base)
+
+        # Agregar variantes ordinales
+        for suffix in ["º", "°", "ª", " "]:
+
+            variants.add(f"{base}{suffix}")
+            variants.add(f" {base}{suffix}")
+
+    # También agregar el original si tiene símbolos
+    variants.add(article_number)
+    variants.add(f" {article_number}")
+
+    return list(variants)
+
+
 def _search_exact(
     collection, article_number: str, where_filter: Optional[Dict] = None
 ) -> Optional[Dict[str, Any]]:
-    """Búsqueda exacta por número de artículo."""
-    try:
-        query_where = {"article_title": article_number}
-        if where_filter:
-            query_where = {"$and": [where_filter, query_where]}
+    """Búsqueda exacta por número de artículo (con variantes ordinales)."""
+    variants = _get_article_variants(article_number)
 
-        results = collection.get(where=query_where, include=["metadatas", "documents"])
-        if results and results["ids"] and len(results["ids"]) > 0:
-            return {
-                "chunk_id": results["ids"][0],
-                "text": results["documents"][0],
-                "metadata": results["metadatas"][0],
-                "found_by": "exacto",
-                "relevance_score": 100,
-            }
-    except Exception:
-        pass
+    for variant in variants:
+        try:
+            query_where = {"article_title": variant}
+            if where_filter:
+                query_where = {"$and": [where_filter, query_where]}
+
+            results = collection.get(where=query_where, include=["metadatas", "documents"])
+            if results and results["ids"] and len(results["ids"]) > 0:
+                return {
+                    "chunk_id": results["ids"][0],
+                    "text": results["documents"][0],
+                    "metadata": results["metadatas"][0],
+                    "found_by": f"exacto ({variant})",
+                    "relevance_score": 100,
+                }
+        except Exception:
+            continue
+
     return None
 
 
@@ -1012,13 +1048,22 @@ def _merge_and_rank_results(
     all_results.extend(semantic_results)
 
     if article_number:
+        from parsers.chunk_metadata import normalize_article_number
+        target_norm = normalize_article_number(article_number)
+
         prioritized = []
         for r in all_results:
-            if r["metadata"].get("article_title") == article_number:
+            art = r["metadata"].get("article_title", "")
+            art_norm = normalize_article_number(art)
+
+            if art_norm == target_norm and art_norm > 0:
                 r["relevance_score"] = 100
                 prioritized.insert(0, r)
-            elif f"Artículo {article_number}" in r.get("text", ""):
+            elif f"Artículo {article_number}" in r.get("text", "") or f"Art. {article_number}" in r.get("text", ""):
                 r["relevance_score"] = 95
+                prioritized.insert(0, r)
+            elif art_norm == target_norm:
+                r["relevance_score"] = 100
                 prioritized.insert(0, r)
             else:
                 prioritized.append(r)
@@ -1031,6 +1076,103 @@ def _merge_and_rank_results(
         r["rank"] = i
 
     return all_results
+
+
+def _prioritize_article_number(results: List[Dict], article_number: str) -> List[Dict]:
+    """
+    Re-ordena resultados priorizando artículos con el mismo número.
+    Útil cuando la búsqueda exacta falló pero la semántica trajo resultados.
+    """
+    from parsers.chunk_metadata import normalize_article_number
+
+    target_norm = normalize_article_number(article_number)
+    if target_norm == 0:
+        return results
+
+    prioritized = []
+    others = []
+
+    for r in results:
+        art = r["metadata"].get("article_title", "")
+        art_norm = normalize_article_number(art)
+
+        if art_norm == target_norm:
+            r["relevance_score"] = 100
+            r["found_by"] = "priorizado_numero"
+            prioritized.insert(0, r)
+        else:
+            others.append(r)
+
+    # Si encontramos resultados, colocar al inicio
+    if prioritized:
+        others = prioritized + others
+    else:
+        # Buscar en texto del chunk
+        for r in results:
+            art_text = r.get("text", "")
+            # Buscar "Artículo X" o "Art. X" en el texto
+            patterns = [
+                rf"Artículo\s+{re.escape(article_number)}",
+                rf"Art\.?\s+{re.escape(article_number)}",
+            ]
+            for pattern in patterns:
+                if re.search(pattern, art_text, re.IGNORECASE):
+                    r["relevance_score"] = 95
+                    r["found_by"] = "priorizado_texto"
+                    prioritized.append(r)
+                    break
+
+        if prioritized:
+            for p in prioritized:
+                if p in others:
+                    others.remove(p)
+            others = prioritized + others
+        else:
+            others = results
+
+    return others[:20]
+
+
+def _search_by_article_text(collection, article_number: str, where_filter: Optional[Dict] = None) -> Optional[Dict[str, Any]]:
+    """
+    Búsqueda por texto: busca chunks que contengan "Artículo X" en el texto.
+    Útil cuando el metadata article_title no coincide exactamente.
+    """
+    from parsers.chunk_metadata import normalize_article_number
+
+    target_norm = normalize_article_number(article_number)
+    if target_norm == 0:
+        return None
+
+    try:
+        all_chunks = collection.get(
+            limit=3000,
+            where=where_filter,
+            include=["metadatas", "documents"]
+        )
+
+        if not all_chunks or not all_chunks["ids"]:
+            return None
+
+        for doc_id, text, meta in zip(
+            all_chunks["ids"], all_chunks["documents"], all_chunks["metadatas"]
+        ):
+            art = meta.get("article_title", "")
+            art_norm = normalize_article_number(art)
+
+            if art_norm == target_norm:
+                return {
+                    "chunk_id": doc_id,
+                    "text": text,
+                    "metadata": meta,
+                    "found_by": "texto_exacto",
+                    "relevance_score": 100,
+                }
+
+    except Exception:
+        pass
+
+    return None
 
 
 # ── Búsqueda organizacional ─────────────────────────────────────────
@@ -1489,6 +1631,15 @@ def _format_elapsed(seconds: float) -> str:
 @click.option("--quiet", "-q", is_flag=True, help="Sin output decorativo (solo resultados)")
 @click.option("--plain", "-p", is_flag=True, help="Texto plano sin marco visual")
 @click.option("--logs", is_flag=True, help="Mostrar INFO logs y tabla de resultados")
+@click.option(
+    "--expand", "-e",
+    type=int, default=0,
+    help="Expandir artículo con N vecinos (Parent-Child Retrieval)"
+)
+@click.option(
+    "--validate", "-v", "validate_mode", is_flag=True,
+    help="Modo validación: resuelve Base Legal y evalúa cumplimiento"
+)
 def search_documents(
     query: str,
     level: Optional[str],
@@ -1504,6 +1655,8 @@ def search_documents(
     quiet: bool,
     plain: bool,
     logs: bool,
+    expand: int,
+    validate_mode: bool,
 ):
     """
     Busca documentos legales con búsqueda híbrida (exacta + semántica).
@@ -1520,6 +1673,8 @@ def search_documents(
         model-legal search "manual pace" -t gemma3:4b # Con modelo local ollama
         model-legal search "ley" -t gemini-2.5-flash  # Forzar gemini
         model-legal search "pensión" -p               # Texto plano sin marco
+        model-legal search "Artículo 8" -e 2          # Expandir ±2 artículos
+        model-legal search "evalúa cumplimiento" -v   # Validar con Base Legal
 
     Variables de entorno:
         MODEL_LEGAL_CHROMA_HOST:    Host de ChromaDB (default: env o localhost)
@@ -1574,22 +1729,68 @@ def search_documents(
                     max_chunks_per_doc=5,
                 )
         else:
-            # Pipeline legal normal (sin cambios)
-            # Búsqueda exacta
+            # Pipeline legal: exacta → fallback texto → semántica
             exact_result = None
+            text_result = None
+
             if article_number:
+                # Búsqueda exacta con variantes (8, 8º, 8°, 8ª)
                 exact_result = _search_exact(collection, article_number, where_filter)
+
+                # Si falla, buscar por texto contenido
+                if not exact_result:
+                    text_result = _search_by_article_text(collection, article_number, where_filter)
 
             # Búsqueda semántica
             semantic_results = _search_semantic(
                 collection, query, n_results=n_results * 2, where_filter=where_filter
             )
 
-            # Combinar y ordenar
+            # Combinar: exacto/texto primero, luego semántico re-ordenado
             all_results = _merge_and_rank_results(
-                exact_result, semantic_results, article_number, n_results
+                exact_result or text_result, semantic_results, article_number, n_results
             )
+
+            # Si hay artículo en consulta y ninguno fue encontrado por número,
+            # re-ordenar resultados semánticos priorizando artículos con mismo número
+            if article_number and not exact_result:
+                all_results = _prioritize_article_number(all_results, article_number)
+
             org_docs = None
+
+        # ── Parent-Child Retrieval: expandir artículo con vecinos ────
+        expanded_context = None
+        if expand > 0 and all_results:
+            retriever = ParentChildRetriever(collection, window_size=expand)
+            for result in all_results:
+                if result.get("metadata", {}).get("article_title"):
+                    expanded_context = retriever.expand_article_context(result)
+                    break
+
+        # ── Validation Mode: resolver Base Legal ─────────────────────
+        validation_context = None
+        if validate_mode and all_results:
+            router = LegalRouter()
+            resolver = CrossReferenceResolver(collection)
+
+            first_result = all_results[0]
+            full_doc_text = ""
+            try:
+                doc_chunks = collection.get(
+                    where={"document_id": first_result["metadata"].get("document_id", "")},
+                    include=["documents"],
+                    limit=50,
+                )
+                if doc_chunks and doc_chunks["documents"]:
+                    full_doc_text = "\n".join(doc_chunks["documents"][:10])
+            except Exception:
+                pass
+
+            if full_doc_text:
+                resolved = resolver.resolve_base_legal(full_doc_text)
+                validation_context = resolver.format_cross_reference_context(resolved)
+                if not logs:
+                    console.print(f"[dim]Citas Base Legal encontradas: {len(resolved)}[/dim]")
 
         if not all_results:
             if json_output:
@@ -1610,7 +1811,11 @@ def search_documents(
 
         # Output contexto (para LLM)
         if context_output:
-            if query_mode == "organizational" and org_docs:
+            if expanded_context:
+                click.echo(expanded_context)
+            elif validation_context:
+                click.echo(validation_context)
+            elif query_mode == "organizational" and org_docs:
                 click.echo(_format_org_context(org_docs, query_terms))
             else:
                 click.echo(format_results_context(all_results))
@@ -1636,13 +1841,24 @@ def search_documents(
         use_llm = answer or os.getenv("GEMINI_API_KEY")
         if use_llm:
             llm_model = model or DEFAULT_MODEL
+            router = LegalRouter()
+            intent = router.detect_intent(query)
 
             if query_mode == "organizational" and org_docs:
                 context = _format_org_context(org_docs, query_terms)
                 llm_prompt = _build_org_prompt(query, context, modifiers)
+            elif expanded_context:
+                context = expanded_context
+                llm_prompt = router.build_prompt(query, intent, context)
+            elif validation_context:
+                context = validation_context + "\n\n" + format_results_context(all_results)
+                llm_prompt = router.build_prompt(
+                    query, SearchIntent.VALIDATION, context,
+                    metadata={"base_legal_citations": []}
+                )
             else:
                 context = format_results_context(all_results)
-                llm_prompt = _build_llm_prompt(query, context, modifiers)
+                llm_prompt = router.build_prompt(query, intent, context)
 
             generate_llm_response(query, context, llm_model, quiet, plain, prompt=llm_prompt)
 

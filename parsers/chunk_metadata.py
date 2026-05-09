@@ -12,16 +12,45 @@ warnings.filterwarnings("ignore")
 import re
 from typing import Dict, Any, List
 
+# Mapa de números ordinales en español
+_ORDINAL_MAP = {
+    'primero': 1, 'segundo': 2, 'tercero': 3, 'cuarto': 4, 'quinto': 5,
+    'sexto': 6, 'septimo': 7, 'séptimo': 7, 'octavo': 8, 'noveno': 9,
+    'decimo': 10, 'décimo': 10, 'undecimo': 11, 'undécimo': 11,
+    'duodecimo': 12, 'duodécimo': 12, 'decimo tercero': 13, 'décimo tercero': 13,
+}
+
 # Patrones para extraer artículos y secciones
 _ARTICLE_PATTERNS = [
-    # "Artículo 8°", "Art. 15", "ARTÍCULO 123"
-    re.compile(r"(?:Art[ií]culo|Art\.?)\s+(\d+[°ºa-z]?)", re.IGNORECASE),
-    # "Artículo Octavo", "Artículo Décimo"
+    # "Artículo 8°", "Artículo 8º", "Artículo 8ª", "Art. 15", "ARTÍCULO 123"
+    re.compile(r"(?:Art[ií]culo|Art\.?)\s+(\d+[°ºª]?)(?:\s|$|[\.:])", re.IGNORECASE),
+    # "Artículo Primero", "Artículo Décimo", "Artículo Undécimo"
     re.compile(
-        r"(?:Art[ií]culo)\s+(Primero|Segundo|Tercero|Cuarto|Quinto|Sexto|S[ée]ptimo|Octavo|Noveno|D[eé]cimo)",
+        r"(?:Art[ií]culo)\s+(Primero|Segundo|Tercero|Cuarto|Quinto|Sexto|S[eé]ptimo|Octavo|Noveno|D[eé]cimo|Und[eé]cimo|Duod[eé]cimo|Decimo\s+[Tt]ercero|D[eé]cimo\s+[Tt]ercero)",
         re.IGNORECASE,
     ),
 ]
+
+
+def normalize_article_number(art: str) -> int:
+    """
+    Convierte número de artículo a entero para ordenamiento.
+    Soporta: '8º', '8°', '8ª', 'Primero', '10', etc.
+    """
+    art_clean = art.lower().strip()
+    
+    # Quitar símbolos ordinales
+    art_clean = art_clean.replace('º', '').replace('°', '').replace('ª', '').strip()
+    
+    # Verificar si es ordinal escrito
+    if art_clean in _ORDINAL_MAP:
+        return _ORDINAL_MAP[art_clean]
+    
+    # Intentar convertir a número
+    try:
+        return int(re.search(r'\d+', art_clean).group())
+    except (AttributeError, ValueError):
+        return 0
 
 # Patrones para secciones/capítulos
 _SECTION_PATTERNS = [
@@ -437,3 +466,117 @@ class ChunkMetadataExtractor:
                 found.append(keyword.capitalize())
 
         return found[:10]
+
+    @classmethod
+    def extract_hierarchy(cls, text: str) -> Dict[str, str]:
+        """
+        Extrae jerarquía completa del documento: Ley → Título → Capítulo
+        Para uso en Semantic Legal Wrapper
+        """
+        hierarchy = {
+            "law_name": "",
+            "law_number": "",
+            "title_desc": "",
+            "chapter_desc": "",
+        }
+
+        lines = text.split("\n")[:30]
+        full_header = "\n".join(lines)
+
+        # Detectar nombre de ley (primeras líneas)
+        law_patterns = [
+            r"(Ley\s+Org[aá]nica[^\.]+)",
+            r"(Ley\s+[A-Z][a-z]+[^\.]+)",
+            r"(Decreto\s+(?:con\s+Rango\s+de\s+)?Ley[^\.]+)",
+            r"(Gaceta\s+Oficial[^\.]+)",
+            r"(Constituci[oó]n[^\.]+(?:Rep[uú]blica)?)",
+        ]
+        for pattern in law_patterns:
+            match = re.search(pattern, full_header, re.IGNORECASE)
+            if match:
+                hierarchy["law_name"] = match.group(1).strip()
+                break
+
+        # Detectar número de ley
+        number_patterns = [
+            r"N[°º]\s*([\d\.,]+)",
+            r"(?:Ley|Decreto)\s+(?:N[°º]\s*)?([\d\.,]+)",
+        ]
+        for pattern in number_patterns:
+            match = re.search(pattern, full_header, re.IGNORECASE)
+            if match:
+                hierarchy["law_number"] = match.group(1).strip()
+                break
+
+        return hierarchy
+
+
+class SemanticLegalWrapper:
+    """
+    Envuelve chunks con contexto jerárquico completo para mejores embeddings.
+    Solo aplica si el documento tiene estructura jerárquica detectada.
+    """
+
+    KELSEN_NAMES = {
+        1: "Constitución",
+        2: "Ley Orgánica",
+        3: "Ley Ordinaria",
+        4: "Reglamento",
+        5: "Manual/Instructivo",
+        6: "Acto Administrativo",
+    }
+
+    @classmethod
+    def wrap_chunk(cls, chunk_text: str, metadata: Dict, hierarchy: Dict = None) -> str:
+        """
+        Crea texto enriquecido para embedding con contexto jerárquico
+        """
+        context_parts = []
+
+        # Jerarquía superior
+        if hierarchy and hierarchy.get("law_name"):
+            context_parts.append(f"LEY: {hierarchy['law_name']}")
+        if hierarchy and hierarchy.get("title_desc"):
+            context_parts.append(hierarchy["title_desc"])
+        if hierarchy and hierarchy.get("chapter_desc"):
+            context_parts.append(hierarchy["chapter_desc"])
+
+        # Nivel Kelsen
+        kelsen_level = metadata.get("kelsen_level", 0)
+        kelsen_name = cls.KELSEN_NAMES.get(kelsen_level, "Desconocido")
+        context_parts.append(f"NIVEL KELSEN: {kelsen_level} - {kelsen_name}")
+
+        # Artículo
+        article = metadata.get("article_title", "")
+        if article:
+            context_parts.append(f"ARTÍCULO: {article}")
+
+        # Tipo de documento
+        doc_type = metadata.get("document_type", "")
+        if doc_type:
+            context_parts.append(f"TIPO: {doc_type}")
+
+        # Contexto de artículo (si existe)
+        article_context = metadata.get("article_context", "")
+        if article_context:
+            context_parts.append(f"CONTEXTO: {article_context}")
+
+        # Para MNP
+        if metadata.get("mnp_tipo"):
+            context_parts.append(f"MANUAL: {metadata['mnp_tipo']}")
+        if metadata.get("org_unidad_administrativa"):
+            context_parts.append(f"UNIDAD: {metadata['org_unidad_administrativa']}")
+
+        header = " | ".join(context_parts)
+        return f"{header}\n\nCONTENIDO: {chunk_text}"
+
+    @classmethod
+    def should_apply(cls, metadata: Dict) -> bool:
+        """Determina si aplicar wrapper basado en metadatos"""
+        has_hierarchy = (
+            metadata.get("title_desc")
+            or metadata.get("chapter_title")
+            or metadata.get("title_title")
+        )
+        is_structured = metadata.get("article_title") or metadata.get("mnp_tipo")
+        return has_hierarchy or is_structured

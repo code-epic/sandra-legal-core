@@ -1,0 +1,339 @@
+{
+  "$schema": "https://raw.githubusercontent.com/code-epic/sandra-legal-core/main/docs/manifest.schema.json",
+  "name": "Sandra Legal Core (SLC)",
+  "version": "0.3.0",
+  "description": "Sistema de Gestión Documental Legal con IA basado en la Pirámide de Kelsen",
+  "ecosystem": "Sandra",
+  "last_updated": "2026-05-09",
+  "components": {
+    "core": {
+      "kelsen_classifier": {
+        "path": "core/kelsen_classifier.py",
+        "lines": 444,
+        "description": "Clasificador jerárquico de 6 niveles",
+        "levels": {
+          "1": "Constitución",
+          "2": "Ley Orgánica / Tratados",
+          "3": "Ley Ordinaria",
+          "4": "Decreto / Reglamento",
+          "5": "Manual / Instructivo / Lineamiento",
+          "6": "Acto Administrativo Individual"
+        }
+      },
+      "metadata_schema": {
+        "path": "core/metadata_schema.py",
+        "lines": 380,
+        "description": "Esquema de metadatos + ParteOrganizacional"
+      },
+      "file_inventory": {
+        "path": "core/file_inventory.py",
+        "description": "Inventario de archivos con deduplicación MD5"
+      },
+      "utils": {
+        "path": "core/utils.py",
+        "description": "Utilidades: MD5, embeddings (all-MiniLM-L6-v2), OCR (Tesseract)"
+      }
+    },
+    "parsers": {
+      "chunk_metadata": {
+        "path": "parsers/chunk_metadata.py",
+        "lines": 582,
+        "description": "Extractor de metadata + SemanticLegalWrapper + HierarchyExtractor",
+        "classes": [
+          "ChunkMetadataExtractor",
+          "SemanticLegalWrapper",
+          "normalize_article_number()"
+        ],
+        "ordinal_suffixes": ["º", "°", "ª"],
+        "ordinal_map": {
+          "primero": 1, "segundo": 2, "tercero": 3, "cuarto": 4, "quinto": 5,
+          "sexto": 6, "septimo": 7, "séptimo": 7, "octavo": 8, "noveno": 9,
+          "décimo": 10, "undécimo": 11, "duodécimo": 12
+        }
+      },
+      "factory": "parsers/parser_factory.py",
+      "parsers": [
+        "pdf_parser.py", "docx_parser.py", "text_parser.py",
+        "csv_parser.py", "image_parser.py"
+      ]
+    },
+    "extractors": [
+      "ley_extractor.py", "decreto_extractor.py", "circular_extractor.py",
+      "manual_extractor.py", "gaceta_extractor.py", "sentencia_extractor.py"
+    ],
+    "indexers": {
+      "chroma_indexer": {
+        "path": "indexers/chroma_indexer.py",
+        "features": ["SemanticLegalWrapper integration", "MD5 deduplication"]
+      },
+      "version_store": "indexers/version_store.py"
+    },
+    "search": {
+      "path": "search/",
+      "modules": [
+        {
+          "name": "kelsen_searcher",
+          "path": "search/kelsen_searcher.py",
+          "description": "Buscador con filtros Kelsen y búsqueda organizacional"
+        },
+        {
+          "name": "search_filters",
+          "path": "search/search_filters.py",
+          "description": "KelsenLevel enum, SearchFilters dataclass"
+        },
+        {
+          "name": "legal_router",
+          "path": "search/legal_router.py",
+          "lines": 250,
+          "description": "Enrutamiento inteligente por intención de consulta",
+          "intents": {
+            "VALIDATION": "evalúa, cumple, verifica, conflicto, requisito",
+            "PURE_LEGAL": "búsqueda genérica (default)",
+            "LISTING": "lista, todos los artículos, índice",
+            "ORGANIZATIONAL": "departamento, gerencia, unidad",
+            "EXPLORATION": "explora, muéstrame artículos"
+          }
+        },
+        {
+          "name": "parent_child_retriever",
+          "path": "search/parent_child_retriever.py",
+          "lines": 161,
+          "description": "Expansión de contexto ±N artículos vecinos",
+          "window_size_default": 2
+        },
+        {
+          "name": "cross_reference_resolver",
+          "path": "search/cross_reference_resolver.py",
+          "lines": 280,
+          "description": "Resolución de citas Base Legal (Manuales → Leyes)",
+          "components": ["CitationParser", "CrossReferenceResolver"],
+          "known_laws": [
+            "Ley Orgánica de la Administración Financiera del Sector Público",
+            "Ley Orgánica del Trabajo, los Trabajadores y las Trabajadoras",
+            "Ley del Estatuto de la Función Pública",
+            "Constitución de la República Bolivariana de Venezuela"
+          ]
+        }
+      ]
+    },
+    "cli": {
+      "main": "cli/main.py",
+      "commands": [
+        {
+          "name": "search",
+          "path": "cli/commands/search_cmd.py",
+          "lines": 1850,
+          "description": "Búsqueda híbrida con LLM streaming",
+          "flags": [
+            "-l, --level": "Nivel Kelsen",
+            "-n, --n-results": "Número de resultados",
+            "-a, --answer": "Generar respuesta LLM",
+            "-t, --model": "Modelo (gemini-2.5-flash, gemma3:4b)",
+            "-j, --json": "Salida JSON",
+            "-c, --context": "Solo contexto",
+            "-e, --expand": "Expandir ±N artículos",
+            "-v, --validate": "Modo validación con Base Legal"
+          ]
+        },
+        {
+          "name": "index",
+          "path": "cli/commands/index_cmd.py",
+          "description": "Indexar documentos en ChromaDB"
+        },
+        {
+          "name": "explore",
+          "path": "cli/commands/explore_cmd.py",
+          "lines": 665,
+          "description": "Explorador estructurado de 7 modos",
+          "subcommands": {
+            "A_docs": "Lista documentos indexados",
+            "B_articles": "Lista artículos ordenados",
+            "C_tree": "Jerarquía completa",
+            "D_dept": "Búsqueda departamental",
+            "E_evaluate": "Evaluación con Base Legal",
+            "F_article": "Contexto expandido",
+            "G_manual": "Estructura de manual"
+          }
+        },
+        {
+          "name": "inventory",
+          "path": "cli/commands/index_cmd.py",
+          "description": "Ver inventario de archivos"
+        },
+        {
+          "name": "versions",
+          "path": "cli/commands/version_cmd.py",
+          "description": "Historial de versiones"
+        },
+        {
+          "name": "compare",
+          "path": "cli/commands/version_cmd.py",
+          "description": "Comparar versiones"
+        },
+        {
+          "name": "stats",
+          "path": "cli/commands/stats_cmd.py",
+          "description": "Estadísticas del sistema"
+        }
+      ]
+    }
+  },
+  "architecture": {
+    "layers": [
+      {
+        "name": "Ingesta",
+        "components": ["PDF", "DOCX", "TXT", "CSV", "Imágenes (OCR)"]
+      },
+      {
+        "name": "Procesamiento",
+        "components": ["ParserFactory", "OCR", "TextChunker", "ChunkMetadataExtractor", "SemanticLegalWrapper"]
+      },
+      {
+        "name": "Clasificación",
+        "components": ["KelsenClassifier", "MetadataExtractor", "OrgFieldExtractor", "HierarchyExtractor"]
+      },
+      {
+        "name": "Almacenamiento",
+        "components": ["ChromaDB (vectores)", "FileInventory (MD5)", "VersionStore"]
+      },
+      {
+        "name": "Búsqueda",
+        "components": ["LegalRouter", "LegalPipeline", "OrgPipeline", "ParentChildRetriever", "CrossReferenceResolver", "CitationParser", "PromptBuilder"]
+      },
+      {
+        "name": "Presentación",
+        "components": ["CLI (LLM Streaming)", "Explore Command", "MCP Server", "JSON/Context"]
+      }
+    ],
+    "data_flow": {
+      "indexing": "Documento → Parser → Metadata → Semantic Wrapper → ChromaDB",
+      "search": "Query → Router → Pipeline → Ranker → LLM → Response",
+      "validation": "Query → CitationParser → CrossReferenceResolver → BaseLegal → LLM → Evaluación"
+    }
+  },
+  "metadata_fields": {
+    "chromadb": [
+      "document_id", "chunk_id", "source_file", "kelsen_level",
+      "document_type", "article_title", "title_desc", "chapter_desc",
+      "category_title", "section_title", "page_number", "is_preamble",
+      "law_name"
+    ],
+    "organizational": [
+      "org_unidad_administrativa", "org_adscrita_a", "org_asunto",
+      "org_objetivo_general", "org_normas_generales", "org_parrafo",
+      "org_alcance", "org_destinatarios", "org_base_legal",
+      "org_keywords", "mnp_tipo", "documento_nombre", "documento_ruta"
+    ]
+  },
+  "key_features": [
+    "Clasificación automática por nivel Kelsen (6 niveles)",
+    "Búsqueda híbrida: exacta (artículo) + semántica (embeddings)",
+    "Enrutamiento inteligente por intención (5 tipos)",
+    "Modificadores de intención: 'no resumas', 'cita la fuente', 'detallado'",
+    "Parent-Child Retrieval (±N vecinos)",
+    "Resolución de citas Base Legal (lazy resolution)",
+    "Document Explorer (7 modos: docs, articles, tree, dept, evaluate, article, manual)",
+    "Semantic Legal Wrapper (enriquecimiento de embeddings)",
+    "Multi-provider LLM (Gemini cloud, Ollama local)",
+    "Streaming con paleta Sandra (colores ANSI)",
+    "Servidor MCP para opencode",
+    "Gestión de versiones",
+    "Soporte multi-formato con OCR"
+  ],
+  "performance": {
+    "embeddings": "384 dimensiones (all-MiniLM-L6-v2)",
+    "context_limit": "10,000 caracteres",
+    "chunks_per_doc": "5 máximo",
+    "parent_child_window": "2 (configurable)",
+    "citation_cache": "por documento"
+  },
+  "cli_commands": {
+    "search": {
+      "syntax": "sandralc search QUERY [OPTIONS]",
+      "examples": [
+        "sandralc search \"pensión militar\" -a",
+        "sandralc search \"articulo 8\" -e 2 -c",
+        "sandralc search \"evalúa cumplimiento\" -v"
+      ]
+    },
+    "explore": {
+      "syntax": "sandralc explore COMMAND [OPTIONS]",
+      "commands": [
+        "sandralc explore docs [-j]",
+        "sandralc explore articles \"Ley-Negro\"",
+        "sandralc explore tree",
+        "sandralc explore dept \"Recursos Humanos\"",
+        "sandralc explore evaluate \"procedimiento\"",
+        "sandralc explore article \"8\" -w 3",
+        "sandralc explore manual \"Normas\" -j"
+      ]
+    }
+  },
+  "files": [
+    "README.md",
+    "README_DETALLADO.md",
+    "pyproject.toml",
+    "sandralc.spec",
+    "Makefile",
+    "requirements.txt",
+    ".env.example"
+  ],
+  "build": {
+    "executable": "dist/sandralc/sandralc",
+    "size_mb": 73,
+    "arch": "arm64 (Apple Silicon)",
+    "packager": "PyInstaller"
+  },
+  "dependencies": {
+    "runtime": [
+      "chromadb>=0.5.0",
+      "sentence-transformers>=2.2.0",
+      "pymupdf>=1.23.0",
+      "google-generativeai>=0.8.0",
+      "click>=8.0.0",
+      "rich>=13.0.0"
+    ],
+    "dev": [
+      "pytest>=7.0.0",
+      "ruff>=0.1.0",
+      "mypy>=1.0.0",
+      "black>=23.0.0",
+      "pyinstaller>=6.0.0"
+    ]
+  },
+  "institutions": [
+    "IPSFA", "BDV", "SENIAT", "FANB", "MPPD", "TSJ",
+    "AN", "CGR", "MP", "BANFANB", "SAIME", "IVSS"
+  ],
+  "known_laws_abbreviations": {
+    "loafsp": "Ley Orgánica de la Administración Financiera del Sector Público",
+    "loap": "Ley Orgánica de la Administración Pública",
+    "lottt": "Ley Orgánica del Trabajo, los Trabajadores y las Trabajadoras",
+    "efp": "Ley del Estatuto de la Función Pública",
+    "crbv": "Constitución de la República Bolivariana de Venezuela"
+  },
+  "color_palette": {
+    "primario": "#1A237E",
+    "secundario": "#00BCD4",
+    "exito": "#4CAF93",
+    "advertencia": "#FF9800",
+    "error": "#F44336",
+    "texto": "#E8E8E8"
+  },
+  "status": "production_ready",
+  "next_steps": [
+    "Re-indexar documentos para activar SemanticLegalWrapper",
+    "Completar populate de cita_a/citada_por en metadata",
+    "Añadir más leyes known al CitationParser",
+    "Implementar RAG completo con session memory",
+    "Añadir tests unitarios para nuevos módulos"
+  ],
+  "author": "Code Epic Technologies - Sandra Ecosystem",
+  "agents": {
+    "odin": "SandraFactory (padre)",
+    "valquiria": "go/sandra (server)",
+    "loki": "rust/sandra.sentinel (sentinel)",
+    "ela": "angular/code-epic.io/v2consola (console)",
+    "eira": "python/sandra-legal-core (este proyecto)"
+  }
+}
